@@ -8,6 +8,7 @@ import { Navbar } from '@/components/shared/Navbar';
 import { BottomNav } from '@/components/shared/BottomNav';
 import { FloatingAiButton } from '@/components/shared/FloatingAiButton';
 import { AiAssistantModal } from '@/components/shared/AiAssistantModal';
+import { SanctuaryLoader } from '@/components/shared/SanctuaryLoader';
 import { useMaterna } from '@/lib/context/MaternaContext';
 
 export default function DashboardLayout({
@@ -33,6 +34,11 @@ export default function DashboardLayout({
     const t = setTimeout(clearSyncError, 6000);
     return () => clearTimeout(t);
   }, [syncError, clearSyncError]);
+
+  // Prevent flashing the dashboard before session/onboarding status is resolved
+  if (!isInitialized || needsLogin || needsOnboarding) {
+    return <SanctuaryLoader mode="initializing" />;
+  }
 
   return (
     <div className="w-full min-h-screen bg-[#F8F3F7] text-[#2C1D30] flex flex-col">
