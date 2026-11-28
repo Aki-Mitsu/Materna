@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ShieldCheck, Mail, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
@@ -21,6 +21,22 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Reset loading state if the user navigates back from OAuth (bfcache) or if a request hangs
+  useEffect(() => {
+    const handlePageShow = () => setIsLoading(false);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) return;
+    const timeout = setTimeout(() => {
+      setIsLoading(false);
+      setErrorMsg('Connection took too long. Please try signing in again.');
+    }, 12000);
+    return () => clearTimeout(timeout);
+  }, [isLoading]);
+
   const handleGoogleLogin = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -34,15 +50,20 @@ export default function LoginPage() {
     if (!supabase) return;
 
     setIsLoading(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
 
-    if (error) {
-      setErrorMsg(error.message);
+      if (error) {
+        setErrorMsg(error.message);
+        setIsLoading(false);
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to start Google sign-in.');
       setIsLoading(false);
     }
   };
@@ -80,8 +101,9 @@ export default function LoginPage() {
           return;
         }
 
-        router.push('/');
-        router.refresh();
+        // Full navigation ensures fresh SSR auth cookies are sent cleanly without hanging
+        window.location.assign('/');
+        return;
       } else if (authMode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -106,8 +128,8 @@ export default function LoginPage() {
             id: data.user?.id,
             full_name: fullName.trim() || 'Mama',
           });
-          router.push('/onboarding');
-          router.refresh();
+          window.location.assign('/onboarding');
+          return;
         } else {
           // Email confirmation is enabled -> tell user to check their inbox
           setSuccessMsg(
