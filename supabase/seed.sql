@@ -10,7 +10,7 @@
 
 DO $$
 DECLARE
-  v_demo_email TEXT := 'demo@materna.app';
+  v_demo_email TEXT := 'arisenz.511@gmail.com';
   v_user_id UUID;
 BEGIN
   SELECT id INTO v_user_id

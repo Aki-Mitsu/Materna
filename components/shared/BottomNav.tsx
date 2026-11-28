@@ -27,6 +27,7 @@ export function BottomNav() {
         {/* Today / Home Tab */}
         <Link
           href="/"
+          scroll={false}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all duration-200 active:scale-90 min-h-[40px] sm:min-h-[44px] ${
             isHome
               ? 'bg-[#9E4875] text-white shadow-xs scale-105'
@@ -40,6 +41,7 @@ export function BottomNav() {
         {/* Recovery & Nutrition Tab */}
         <Link
           href="/recovery"
+          scroll={false}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all duration-200 active:scale-90 min-h-[40px] sm:min-h-[44px] ${
             isRecovery
               ? 'bg-[#9E4875] text-white shadow-xs scale-105'
@@ -53,6 +55,7 @@ export function BottomNav() {
         {/* Mood Logs Tab */}
         <Link
           href="/mood"
+          scroll={false}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all duration-200 active:scale-90 min-h-[40px] sm:min-h-[44px] ${
             isMood
               ? 'bg-[#9E4875] text-white shadow-xs scale-105'
@@ -66,6 +69,7 @@ export function BottomNav() {
         {/* Profile Tab */}
         <Link
           href="/profile"
+          scroll={false}
           className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all duration-200 active:scale-90 min-h-[40px] sm:min-h-[44px] ${
             isProfile
               ? 'bg-[#9E4875] text-white shadow-xs scale-105'
