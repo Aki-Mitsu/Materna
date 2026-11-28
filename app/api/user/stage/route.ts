@@ -83,13 +83,16 @@ export async function POST(req: Request) {
       .single();
 
     if (error) {
-      console.error('Profile update failed', error);
+      console.error('Profile update failed:', error.code ?? 'DB_ERROR', error.message ?? 'Unknown error');
       return NextResponse.json({ error: 'Failed to update user profile' }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, profile: data });
+    return NextResponse.json(
+      { success: true, profile: data },
+      { headers: { 'Cache-Control': 'no-store, private' } }
+    );
   } catch (error) {
-    console.error('Stage route error', error);
+    console.error('Stage route error:', error instanceof Error ? error.message : 'Unexpected error');
     return NextResponse.json({ error: 'Failed to update user profile' }, { status: 500 });
   }
 }

@@ -38,7 +38,7 @@ export default function DashboardLayout({
     <div className="w-full min-h-screen bg-[#F8F3F7] text-[#2C1D30] flex flex-col">
       <Navbar />
       <main className="flex-1 w-full max-w-6xl mx-auto pb-28 md:pb-12 pt-3 sm:pt-4 px-3 sm:px-6 lg:px-8">
-        <div key={pathname} className="page-enter">
+        <div key={pathname}>
           {children}
         </div>
       </main>

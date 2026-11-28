@@ -56,6 +56,7 @@ export interface MaternaContextType {
   babySleepingSince: string | null;
   startBabySleep: (startedAt?: string) => Promise<void>;
   recordBabyWakeUp: (durationMinsOverride?: number) => Promise<number>;
+  discardBabySleep: () => Promise<void>;
   isAiChatOpen: boolean;
   setIsAiChatOpen: (open: boolean) => void;
   /** True once the initial session check + data load has finished. */
@@ -109,12 +110,22 @@ function emptyProfile(id = ''): Profile {
   };
 }
 
-const LOCAL_STORAGE_PROFILE_KEY = 'materna_profile';
+const SESSION_STORAGE_PROFILE_KEY = 'materna_profile';
+
+function formatErrorSummary(err: unknown): string {
+  if (!err || typeof err !== 'object') return String(err ?? 'Unknown error');
+  const e = err as { code?: string; message?: string };
+  return [e.code, e.message].filter(Boolean).join(': ') || 'Unknown error';
+}
 
 function loadCachedProfile(): Profile {
   if (typeof window === 'undefined') return emptyProfile();
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_PROFILE_KEY);
+    // Clean up legacy localStorage PII cache if present
+    localStorage.removeItem(SESSION_STORAGE_PROFILE_KEY);
+  } catch {}
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_PROFILE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -122,7 +133,7 @@ function loadCachedProfile(): Profile {
       }
     }
   } catch (e) {
-    console.warn('Failed to parse cached profile:', e);
+    console.warn('Failed to parse cached profile:', formatErrorSummary(e));
   }
   return emptyProfile();
 }
@@ -130,9 +141,9 @@ function loadCachedProfile(): Profile {
 function saveCachedProfile(p: Profile) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(p));
+    sessionStorage.setItem(SESSION_STORAGE_PROFILE_KEY, JSON.stringify(p));
   } catch (e) {
-    console.warn('Failed to save profile cache:', e);
+    console.warn('Failed to save profile cache:', formatErrorSummary(e));
   }
 }
 
@@ -171,6 +182,7 @@ const fallbackContextValue: MaternaContextType = {
   babySleepingSince: null,
   startBabySleep: async () => {},
   recordBabyWakeUp: async () => 0,
+  discardBabySleep: async () => {},
   isAiChatOpen: false,
   setIsAiChatOpen: () => {},
   isInitialized: false,
@@ -216,7 +228,8 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
   const resetState = useCallback(() => {
     userIdRef.current = null;
     try {
-      localStorage.removeItem(LOCAL_STORAGE_PROFILE_KEY);
+      sessionStorage.removeItem(SESSION_STORAGE_PROFILE_KEY);
+      localStorage.removeItem(SESSION_STORAGE_PROFILE_KEY);
     } catch {}
     setProfile(emptyProfile());
     setBabyLogs([]);
@@ -290,7 +303,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
         const firstError =
           profileRes.error || babyRes.error || moodRes.error || recoveryRes.error;
         if (firstError) {
-          console.error('Supabase load error:', firstError);
+          console.error('Supabase load error:', formatErrorSummary(firstError));
           setSyncError('We could not load all of your data. Please refresh and try again.');
         }
 
@@ -324,7 +337,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
           setGrowthMeasurements(growthRes.data ?? []);
         }
       } catch (err) {
-        console.error('Error syncing user data from Supabase:', err);
+        console.error('Error syncing user data from Supabase:', formatErrorSummary(err));
         setSyncError('We could not reach the server. Please check your connection.');
       }
     },
@@ -406,7 +419,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     } catch (e) {
-      console.error('Supabase profile update failed:', e);
+      console.error('Supabase profile update failed:', formatErrorSummary(e));
       // Roll back only the fields we changed, in case other updates landed meanwhile
       const rolled = { ...profileRef.current };
       (Object.keys(fields) as (keyof Profile)[]).forEach((k) => {
@@ -458,7 +471,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
 
     const { error } = await (supabase as any).from('baby_logs').insert(entry);
     if (error) {
-      console.error('Supabase baby log insert failed:', error);
+      console.error('Supabase baby log insert failed:', formatErrorSummary(error));
       setBabyLogs((prev) => prev.filter((l) => l.id !== entry.id));
       setSyncError('That log could not be saved. Please try again.');
       return;
@@ -485,7 +498,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .eq('user_id', userId ?? '');
 
     if (error) {
-      console.error('Supabase baby log update failed:', error);
+      console.error('Supabase baby log update failed:', formatErrorSummary(error));
       setBabyLogs((prev) => prev.map((l) => (l.id === id ? previous : l)));
       setSyncError('That log could not be updated. Please try again.');
     }
@@ -514,7 +527,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .eq('id', id)
       .eq('user_id', userId);
     if (error) {
-      console.error('Supabase baby log delete failed:', error);
+      console.error('Supabase baby log delete failed:', formatErrorSummary(error));
       if (removed) {
         setBabyLogs((prev) =>
           [removed, ...prev].sort((a, b) => b.timestamp.localeCompare(a.timestamp))
@@ -547,7 +560,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
 
     const { error } = await (supabase as any).from('maternal_mood_logs').insert(entry);
     if (error) {
-      console.error('Supabase mood log insert failed:', error);
+      console.error('Supabase mood log insert failed:', formatErrorSummary(error));
       setMoodLogs((prev) => prev.filter((m) => m.id !== entry.id));
       setSyncError('Your reflection could not be saved. Please try again.');
     }
@@ -579,7 +592,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .eq('user_id', userId ?? '');
 
     if (error) {
-      console.error('Supabase mood log update failed:', error);
+      console.error('Supabase mood log update failed:', formatErrorSummary(error));
       setMoodLogs((prev) => prev.map((m) => (m.id === id ? previous : m)));
       setSyncError('Your reflection could not be updated. Please try again.');
     }
@@ -598,7 +611,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .eq('user_id', userId ?? '');
 
     if (error) {
-      console.error('Supabase mood log delete failed:', error);
+      console.error('Supabase mood log delete failed:', formatErrorSummary(error));
       if (removed) {
         setMoodLogs((prev) =>
           [removed, ...prev].sort((a, b) => b.logged_date.localeCompare(a.logged_date))
@@ -640,7 +653,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .single();
 
     if (error) {
-      console.error('Supabase recovery log upsert failed:', error);
+      console.error('Supabase recovery log upsert failed:', formatErrorSummary(error));
       recoveryRef.current = previous;
       setRecoveryLog(previous);
       setSyncError('Your progress could not be saved. Please try again.');
@@ -701,7 +714,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
 
     const { error } = await (supabase as any).from('growth_measurements').insert(entry);
     if (error) {
-      console.error('Supabase growth insert failed:', error);
+      console.error('Supabase growth insert failed:', formatErrorSummary(error));
       setGrowthMeasurements((prev) => prev.filter((g) => g.id !== entry.id));
       setSyncError('Measurements could not be saved. Have you run the latest database migration?');
       return;
@@ -748,7 +761,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .eq('user_id', userId ?? '');
 
     if (error) {
-      console.error('Supabase growth update failed:', error);
+      console.error('Supabase growth update failed:', formatErrorSummary(error));
       setGrowthMeasurements((prev) => prev.map((g) => (g.id === id ? previous : g)));
       setSyncError('That measurement could not be updated. Please try again.');
       return;
@@ -777,7 +790,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       .eq('user_id', userId ?? '');
 
     if (error) {
-      console.error('Supabase growth delete failed:', error);
+      console.error('Supabase growth delete failed:', formatErrorSummary(error));
       if (removed) {
         setGrowthMeasurements((prev) =>
           [removed, ...prev].sort((a, b) => b.measured_on.localeCompare(a.measured_on))
@@ -839,6 +852,10 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
     return computedDuration;
   };
 
+  const discardBabySleep = async () => {
+    await updateProfile({ baby_sleeping_since: null });
+  };
+
   // ---------- Auth ----------
 
   const signOut = async () => {
@@ -875,6 +892,7 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
         babySleepingSince,
         startBabySleep,
         recordBabyWakeUp,
+        discardBabySleep,
         isAiChatOpen,
         setIsAiChatOpen,
         isInitialized,

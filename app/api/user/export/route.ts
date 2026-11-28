@@ -4,7 +4,9 @@ import { formatDuration } from '@/lib/utils';
 
 function csvEscape(val: unknown): string {
   if (val === null || val === undefined) return '';
-  const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  const raw = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  // Neutralize spreadsheet formula injection (DDE / Excel / Sheets)
+  const str = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -117,6 +119,7 @@ export async function GET(req: Request) {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="materna-export-${dateStamp}.csv"`,
+          'Cache-Control': 'no-store, private',
         },
       });
     }
@@ -136,10 +139,11 @@ export async function GET(req: Request) {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="materna-export-${dateStamp}.json"`,
+        'Cache-Control': 'no-store, private',
       },
     });
   } catch (error) {
-    console.error('Export route error:', error);
+    console.error('Export route error:', error instanceof Error ? error.message : 'Unexpected error');
     return NextResponse.json({ error: 'Failed to export user data' }, { status: 500 });
   }
 }

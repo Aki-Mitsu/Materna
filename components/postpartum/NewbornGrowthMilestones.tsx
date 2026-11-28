@@ -8,6 +8,7 @@ import { calculatePostpartumAge } from '@/lib/utils';
 import { BABY_52_WEEKS } from '@/lib/data/babyMilestones52';
 import type { GrowthMeasurement } from '@/types/database';
 import { ModalPortal } from '@/components/shared/ModalPortal';
+import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import {
   type UnitSystem,
   weightFromLbs,
@@ -92,6 +93,7 @@ export function NewbornGrowthMilestones() {
   const [isEditingStats, setIsEditingStats] = useState(false);
   const [isWeeklyFridayPrompt, setIsWeeklyFridayPrompt] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [pendingDeleteGrowth, setPendingDeleteGrowth] = useState<{ id: string; label: string } | null>(null);
   const [weightInput, setWeightInput] = useState(String(displayWeight));
   const [lengthInput, setLengthInput] = useState(String(displayLength));
 
@@ -234,11 +236,11 @@ export function NewbornGrowthMilestones() {
     <section className="hover-lift bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#F5EAF4] text-[#7B4C7A] flex items-center justify-center shadow-2xs">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#F5EAF4] text-[#7B4C7A] flex items-center justify-center shadow-2xs shrink-0">
             <Baby className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-[9px] sm:text-[10px] font-bold tracking-wider text-[#8F7292] uppercase">
               MONTH {currentMonth} • WEEK {currentWeek} DEVELOPMENT
             </div>
@@ -545,7 +547,12 @@ export function NewbornGrowthMilestones() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => deleteGrowthMeasurement(g.id)}
+                              onClick={() =>
+                                setPendingDeleteGrowth({
+                                  id: g.id,
+                                  label: `Measurement (${g.measured_on})`,
+                                })
+                              }
                               aria-label="Delete measurement"
                               className="p-1.5 rounded-full text-[#A888AA] hover:text-[#C93B63] hover:bg-[#FFF2F5] transition-colors cursor-pointer"
                             >
@@ -619,6 +626,20 @@ export function NewbornGrowthMilestones() {
           );
         })}
       </div>
+
+      {/* Confirm Delete Growth Measurement Modal */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(pendingDeleteGrowth)}
+        title="Delete Growth Measurement?"
+        itemLabel={pendingDeleteGrowth?.label}
+        onCancel={() => setPendingDeleteGrowth(null)}
+        onConfirm={() => {
+          if (pendingDeleteGrowth) {
+            deleteGrowthMeasurement(pendingDeleteGrowth.id);
+          }
+          setPendingDeleteGrowth(null);
+        }}
+      />
     </section>
   );
 }

@@ -20,47 +20,47 @@
 
 ## 🌸 Overview
 
-Standard pregnancy applications frequently end at delivery, leaving new mothers facing the **"postpartum cliff"**—a critical period where healthcare attention abruptly shifts away from the mother just as physical trauma, hormonal fluctuations, sleep fragmentation, and round-the-clock infant care peak.
+Standard pregnancy applications frequently end at delivery, leaving new mothers facing the **"postpartum cliff"**—a critical period where healthcare attention abruptly shifts away from the mother just as physical healing, hormonal shifts, sleep fragmentation, and round-the-clock infant care peak.
 
-**Materna** bridges this care gap. Engineered with low cognitive friction and soothing, serene aesthetics, Materna is designed for **one-handed mobile use** during late-night nursing sessions. It unifies maternal recovery, emotional well-being, and infant developmental intelligence across the first 52 weeks of life.
+**Materna** bridges this care gap. Engineered with low cognitive friction and soothing, serene aesthetics, Materna is designed for **one-handed mobile use** during late-night nursing sessions. It unifies maternal recovery, emotional well-being, adaptive nap prediction, and infant developmental intelligence across the first 52 weeks of life.
 
 ---
 
 ## ✨ Key Capabilities
 
 ### 👶 1. 52-Week Infant Developmental Engine
-* **Dynamic Age Engine**: Automatically computes infant age in weeks, days, and months from birth date.
-* **52-Week Milestone Curriculum**: Detailed week-by-week guidance detailing motor, sensory, and cognitive milestones.
-* **WHO Growth Tracking**: Compare infant weight and length against World Health Organization percentiles with instant **Metric (`kg / cm`)** and **Imperial (`lbs / in`)** switching.
-* **Milestone Celebrations**: Encouraging micro-animations and confetti celebrations for accomplished milestones.
+* **Dynamic 13-Stage Animated Baby Visuals**: Automatically adapts from **Newborn (`0month`)** through **12 Months (`12month`)** with stage-specific micro-animations (floating `z z Z` for newborns, kicking limbs at Month 2, and gentle head tilts as baby grows).
+* **52-Week Milestone Curriculum**: Week-by-week guidance calibrated to WHO & CDC/AAP benchmarks across motor, sensory, language, and social domains.
+* **WHO Growth Tracking**: Compare infant weight and length against World Health Organization percentiles with instant **Metric (`kg / cm`)** and **Imperial (`lbs / in`)** switching and history editing.
+* **1st Birthday Celebration**: Automatic confetti celebration modal when baby reaches 365 days, plus a replayable **`1 Year Old!`** badge.
 
-### 😴 2. Smart Wake Window & Automatic Sleep Tracker
-* **Dynamic Wake-Window Calculator**: Automatically scales wake intervals based on age (from 45–60m for newborns up to 2.5–3h+ for older infants).
-* **Live Start-to-Wake Nap Tracker**: Tap *"Baby Went to Sleep"* to activate live tracking; when baby wakes, tap *"Baby Just Woke Up"* to automatically log the exact elapsed duration.
-* **Proactive Sleepy Cue Guidance**: Timely alerts before overtiredness sets in, highlighting subtle early cues like gaze aversion and facial redness.
+### 😴 2. Adaptive Nap Predictor & Live Sleep Tracker
+* **Personalized Sweet-Spot Engine**: Scales across all 52 weeks (AASM/AAP & NSF baselines), blends **70% personal rolling wake-window average + 30% age baseline** once 3+ naps are logged, adjusts for morning vs. pre-bedtime windows, and shortens predictions after `< 35m` catnaps.
+* **Live Start-to-Wake Nap Tracker**: Tap *"Baby Went to Sleep"* to start live tracking and *"Baby Just Woke Up"* to automatically log exact elapsed minutes and reset the wake window.
+* **Forgotten-Timer Safeguard**: Automatically flags timers running `>= 5 hours` with quick-log presets (`30m`–`2h`), custom minute entry, and a one-tap **Discard Timer** option so multi-day timers never skew sleep stats.
 
 ### 🍼 3. One-Tap Newborn Care Intelligence
-* **Quick-Log Summary**: One-tap logging for breast/bottle feeds, wet/dirty diapers, and sleep intervals.
-* **Live Relative Timestamps**: At-a-glance status indicators (*"Fed 35m ago"*, *"Woke 15m ago"*) designed for sleep-deprived moments.
-* **Timeline Activity Audit**: Review, update, and manage historical daily logs with local-first responsiveness.
+* **Quick-Log Summary**: One-tap logging for breast/bottle feeds, wet/dirty diapers, and sleep intervals with bottom-center toast confirmations.
+* **Live Relative Timestamps & Smart Alerts**: Age-aware feeding and nap reminders synchronized between the dashboard and top notification bell.
+* **Safe Activity History**: Full-screen portal timeline to edit or remove past entries with confirmation prompts before deletion.
 
 ### 🧘‍♀️ 4. Maternal Physical Recovery & Pelvic Health Hub
 * **4-Stage 52-Week Recovery Stepper**: Guided progression through Acute Healing (Weeks 1–3), Tissue Remodeling (Weeks 4–7), Core & Pelvic Reintegration (Weeks 8–16), and Functional Stamina (Weeks 17–52+).
-* **Pelvic Floor & Core Exercises**: Clinically aligned gentle breathwork and rehab check-offs with full historical compliance views.
-* **Daily Hydration Monitor**: 8-glass visual hydration tracker calibrated for nursing and healing mothers.
+* **Pelvic Floor & Core Exercises**: Clinically aligned breathwork and gentle rehab check-offs with historical compliance tracking.
+* **Daily Hydration Monitor**: Visual daily glass tracker calibrated for lactating and recovering mothers.
 
-### 🤍 5. Maternal Mental Wellness & Emotional Analytics
-* **5-Point Serene Reflection**: Low-friction check-ins (*Depleted, Fragile, Balanced, Grounded, Joyful*).
-* **Root-Cause Trigger Tagging**: Correlate emotional shifts with sleep deficit, feeding struggles, physical discomfort, and partner support.
-* **7-Day Trend Visualizations**: Interactive mood distributions, weekly mindfulness averages, and sleep correlation charts.
+### 🤍 5. State of Mind & Emotional Analytics
+* **5-Point Serene Check-In**: Low-friction emotional check-ins (*Depleted, Fragile, Balanced, Grounded, Joyful*) using minimalist iconography and instant toast confirmation.
+* **Root-Cause Trigger Tagging**: Correlate mood shifts with sleep deprivation, feeding, physical healing, partner support, and quiet time.
+* **Weekly EMA Momentum & Box Breathing**: Recency-weighted weekly momentum heart, 7-day mood trajectory chart, and a guided 1-minute vagus nerve breathing reset.
 
 ### 🎧 6. Serenity Audio Sanctuary
-* **Curated Ambient Soundscapes**: White noise, pink noise, heartbeat/womb rhythms, and soft acoustic melodies.
-* **Full Audio Player Controls**: Loop controls, scrub bar, 15-second skip/rewind, and favorite track bookmarking.
+* **Curated Ambient Soundscapes**: Womb white noise, gentle streams, newborn sleep tones, acoustic piano, and peaceful rain synthesized via Web Audio API.
+* **Refined Gradient Player**: Play/pause, skip, volume/mute controls, and favorite track bookmarking.
 
 ### 🤖 7. Ask Materna AI Sanctuary Companion
-* **24/7 Empathetic Support**: Powered by Google Gemini 3.8 Flash with strict clinical guardrails for evidence-based, compassionate care.
-* **Context-Aware Assistance**: Automatically understands your baby's current age, wake windows, and recent feeding history to provide relevant, reassuring advice.
+* **24/7 Empathetic Support**: Powered by Google Gemini 3.8 Flash with deterministic pre- and post-LLM clinical safety guardrails (crisis hotlines, urgent medical red flags, medication dosing limits, and AAP safe sleep).
+* **Server-Verified Context**: Loads mother/baby profile context server-side for the authenticated session to provide relevant, compassionate guidance.
 
 ---
 
@@ -68,14 +68,13 @@ Standard pregnancy applications frequently end at delivery, leaving new mothers 
 
 | Layer | Technology | Details |
 | :--- | :--- | :--- |
-| **Framework** | [Next.js 16](https://nextjs.org/) | App Router, Server & Client Components, Partial Prerendering |
-| **Language** | [TypeScript 5](https://www.typescriptlang.org/) | Strict type safety across database schemas, APIs, and components |
-| **UI & Styling** | [Tailwind CSS v4](https://tailwindcss.com/) | CSS Variables, custom Serenity color palette, organic radii |
-| **Icons & Media** | [Lucide React](https://lucide.dev/) | Clean, accessible SVG iconography |
-| **Database & Auth** | [Supabase](https://supabase.com/) | PostgreSQL, Row Level Security (RLS), SSR cookie auth |
-| **AI Intelligence** | [Google Gemini API](https://ai.google.dev/) | `gemini-3.8-flash` with clinical guidance safety prompts |
-| **State & Cache** | Local-First React Context | `localStorage` offline caching synchronized with Supabase cloud DB |
-| **Visual Effects** | [Canvas Confetti](https://www.npmjs.com/package/canvas-confetti) | Lightweight celebration animations |
+| **Framework** | [Next.js 16](https://nextjs.org/) | App Router, Server & Client Components, Cache Components |
+| **Language** | [TypeScript 5](https://www.typescriptlang.org/) | Strict type safety across schemas, APIs, and UI |
+| **UI & Styling** | [Tailwind CSS v4](https://tailwindcss.com/) | Custom Serenity palette (`Playfair Display` + `Plus Jakarta Sans`), scroll reveals |
+| **Icons & Effects** | [Lucide React](https://lucide.dev/) & [Canvas Confetti](https://www.npmjs.com/package/canvas-confetti) | Minimal outline iconography and milestone celebrations |
+| **Database & Auth** | [Supabase](https://supabase.com/) | PostgreSQL, Row Level Security (`USING` + `WITH CHECK`), SSR cookie auth |
+| **AI Intelligence** | [Google Gemini API](https://ai.google.dev/) | Server-authenticated `gemini-3.8-flash` with deterministic clinical guardrails |
+| **State & Cache** | Local-First React Context | `sessionStorage` profile cache synchronized with Supabase cloud DB |
 
 ---
 
@@ -86,53 +85,58 @@ Materna/
 ├── app/
 │   ├── (auth)/
 │   │   ├── login/               # Email/Password & Google OAuth authentication
-│   │   └── onboarding/          # 2-step setup: mother name, baby birth date, measurements
+│   │   └── onboarding/          # 2-step setup + Blooming Sanctuary welcome sequence
 │   ├── (dashboard)/
-│   │   ├── layout.tsx           # Responsive shell with page transitions & navigation
-│   │   ├── page.tsx             # Main Sanctuary dashboard
-│   │   ├── mood/                # Maternal mental wellness & emotional trends
-│   │   ├── recovery/            # 4-stage maternal recovery & pelvic floor hub
-│   │   └── profile/             # Profile management, units toggle, and data export
+│   │   ├── layout.tsx           # Responsive shell, Navbar, BottomNav & Floating AI CTA
+│   │   ├── page.tsx             # Main Sanctuary Journey dashboard
+│   │   ├── mood/                # State of Mind analytics & 1-minute box breathing
+│   │   ├── recovery/            # 4-stage maternal recovery, hydration & nutrition hub
+│   │   └── profile/             # Profile management, data export, and account reset
 │   ├── api/
-│   │   ├── ai/                  # Gemini AI companion streaming endpoint
+│   │   ├── ai/                  # Authenticated Gemini AI companion endpoint
 │   │   └── user/
-│   │       ├── stage/           # Stage validation and profile updates
-│   │       ├── export/          # Encrypted JSON & CSV data export
-│   │       └── delete/          # Account data deletion endpoint
-│   ├── globals.css              # Serenity color tokens, smooth animations, scroll styling
-│   └── layout.tsx               # Root layout & Playfair / Inter typography
+│   │       ├── stage/           # Validated profile & stage updates
+│   │       ├── export/          # Formula-safe CSV & JSON data export
+│   │       └── delete/          # Verified user data & PII reset endpoint
+│   ├── auth/callback/           # Hardened OAuth callback with same-origin redirect check
+│   ├── globals.css              # Serenity design tokens, scroll reveals & baby animations
+│   └── layout.tsx               # Root layout & Playfair Display / Plus Jakarta Sans fonts
 ├── components/
 │   ├── postpartum/
 │   │   ├── BabyQuickLogSummary.tsx     # One-tap feed, diaper, and sleep logger
-│   │   ├── MaternalMoodReflection.tsx  # Mood scoring, donut chart, tag cloud
-│   │   ├── NewbornGrowthMilestones.tsx # 52-week milestone cards & growth charts
-│   │   ├── NextNapPredictor.tsx        # Automatic start-to-wake nap tracker
-│   │   └── SerenityAudioPlayer.tsx     # Ambient audio soundscapes player
+│   │   ├── MaternalMoodReflection.tsx  # State of Mind heart, donut chart & check-in
+│   │   ├── NewbornGrowthMilestones.tsx # 52-week milestone cards & WHO growth tracker
+│   │   ├── NextNapPredictor.tsx        # Adaptive Sweet-Spot predictor & live sleep timer
+│   │   └── SerenityAudioPlayer.tsx     # Web Audio ambient soundscapes player
 │   └── shared/
-│       ├── AiAssistantModal.tsx        # Floating AI chat companion
-│       ├── BottomNav.tsx               # Mobile navigation bar with micro-interactions
-│       ├── HeroGreeting.tsx            # Stage banner & week milestone preview
+│       ├── AiAssistantModal.tsx        # Clinical-guardrailed AI chat modal
+│       ├── BottomNav.tsx               # Mobile pill navigation bar
+│       ├── ConfirmDeleteModal.tsx      # Reusable delete confirmation dialog
+│       ├── HeroGreeting.tsx            # 13-stage animated baby card & 1st birthday modal
 │       ├── LotusIcon.tsx               # Brand logo component
-│       ├── MobileFrame.tsx             # Responsive device preview container
-│       └── Navbar.tsx                  # Top brand navigation & live alerts
+│       ├── ModalPortal.tsx             # Document-body portal for full-screen modals/toasts
+│       ├── Navbar.tsx                  # Minimal top bar & live notification popover
+│       ├── SanctuaryLoader.tsx         # Blooming Sanctuary onboarding transition
+│       └── ScrollReveal.tsx            # IntersectionObserver scroll-reveal wrapper
+├── docs/
+│   ├── adaptive-nap-predictor.md       # Adaptive nap prediction algorithm specification
+│   ├── color-palette.md                # Full Materna color & design token reference
+│   └── reference.md                    # Clinical bibliography (WHO, CDC/AAP, AASM, NSF)
 ├── lib/
-│   ├── context/
-│   │   └── MaternaContext.tsx          # Local-first state engine with Supabase sync
-│   ├── data/
-│   │   ├── babyMilestones52.ts         # 52 weeks of infant developmental milestones
-│   │   └── maternalRecovery52.ts       # 52 weeks of maternal recovery protocols
-│   ├── supabase/                       # Supabase browser, server, and middleware clients
-│   └── utils.ts                        # Postpartum age engine, time formatting, unit converters
-├── public/
-│   ├── images/
-│   │   ├── materna-logo.png            # Official Materna brand emblem
-│   │   └── baby-illustration.png      # Development stage illustration
-│   └── audio/                          # Serenity audio soundscape assets
+│   ├── ai/guardrails.ts                # Deterministic crisis, medical & scope guardrails
+│   ├── context/MaternaContext.tsx      # State engine with sessionStorage & Supabase sync
+│   ├── data/                           # 52-week baby milestone & maternal recovery datasets
+│   ├── supabase/                       # Supabase browser & server SSR clients
+│   ├── napPredictor.ts                 # Adaptive nap prediction engine
+│   ├── serenityAudio.ts                # Web Audio API soundscape synthesizer
+│   └── utils.ts                        # Postpartum age engine, EMA momentum & formatters
+├── public/images/
+│   ├── materna-logo.png                # Official Materna brand emblem
+│   └── baby-stages/                    # 0month.png – 12month.png developmental illustrations
 ├── supabase/
-│   ├── migrations/                     # PostgreSQL schema with RLS security policies
+│   ├── migrations/                     # Numbered PostgreSQL schema & RLS migrations
 │   └── seed.sql                        # Default development seed data
-└── types/
-    └── database.ts                     # TypeScript database types
+└── types/database.ts                   # TypeScript database types
 ```
 
 ---
@@ -142,8 +146,8 @@ Materna/
 ### 1. Prerequisites
 * [Node.js](https://nodejs.org/) (v20.x or higher)
 * [npm](https://www.npmjs.com/) or [pnpm](https://pnpm.io/)
-* A [Supabase](https://supabase.com/) project (optional for cloud sync; local storage works out of the box)
-* A [Google AI Studio](https://aistudio.google.com/) API Key (for the Sanctuary AI companion)
+* A [Supabase](https://supabase.com/) project
+* A [Google AI Studio](https://aistudio.google.com/) API Key (for the Ask Materna AI companion)
 
 ### 2. Installation
 
@@ -158,24 +162,27 @@ npm install
 
 ### 3. Environment Configuration
 
-Create a `.env.local` file in the root directory:
+Copy `.env.example` to `.env.local` and configure your keys:
 
 ```env
 # Supabase Configuration
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 
-# Google Gemini AI Companion
+# Server-only Google Gemini AI Companion (never prefix with NEXT_PUBLIC_)
 GEMINI_API_KEY=your-gemini-api-key
 GEMINI_MODEL=gemini-3.8-flash
 ```
 
 ### 4. Database Setup (Supabase)
 
-If utilizing Supabase cloud storage, execute the migrations in your Supabase SQL Editor:
-1. `supabase/migrations/20261101000000_postpartum_schema.sql`
-2. `supabase/migrations/20261108000000_sync_growth_onboarding.sql`
-3. `supabase/migrations/20261118000000_add_baby_sleeping_since.sql`
+Execute the migrations in order in your Supabase SQL Editor:
+1. `supabase/migrations/01_postpartum_schema.sql`
+2. `supabase/migrations/02_sync_growth_onboarding.sql`
+3. `supabase/migrations/03_add_baby_sleeping_since.sql`
+4. `supabase/migrations/04_security_rls_and_trigger_hardening.sql`
+
+> **Tip for Local Google OAuth:** In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, add `http://localhost:3000/**` so Google Sign-In redirects back to localhost during development.
 
 ### 5. Running Development Server
 
@@ -201,12 +208,21 @@ npm run start
 
 ## 🔒 Security & Privacy
 
-Postpartum health and infant logs are deeply sensitive. Materna is built privacy-first:
+Postpartum health and infant logs are deeply sensitive. Materna enforces defense-in-depth protections across database, API, and browser layers:
 
-* **PostgreSQL Row Level Security (RLS)**: Strict user-level isolation guarantees users can only access their own logs (`auth.uid() = user_id`).
-* **Local-First Resilience**: Full offline caching in `localStorage` ensures data is immediately accessible and never lost on network interruption.
-* **Sanitized AI Interactions**: Maternal assistant prompts strip personal identifiable information (PII) before querying the Gemini API.
-* **Data Portability**: Complete user data export capability (CSV and JSON) directly from the profile settings.
+* **Strict PostgreSQL Row Level Security (RLS)**: All user tables enforce `auth.uid()` isolation on both `USING` and `WITH CHECK` clauses, preventing unauthorized reads, writes, or ownership reassignment.
+* **Server-Side API Authentication**: All API routes (`/api/ai`, `/api/user/*`) verify the Supabase session via `supabase.auth.getUser()` server-side, derive `user.id` strictly from the verified session, and enforce per-user rate limiting on AI requests.
+* **Hardened OAuth & Exports**: `/auth/callback` validates same-origin relative redirect paths; `/api/user/export` neutralizes CSV formula injection (`=`, `+`, `-`, `@`) and sets `Cache-Control: no-store, private`.
+* **HTTP Security Headers**: Configured in `next.config.ts` with `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+* **Scoped Browser Cache**: Profile state is cached in `sessionStorage` (cleared on sign-out and tab close) rather than persistent `localStorage`.
+
+---
+
+## 📚 Documentation
+
+* [Clinical References & Bibliography](docs/reference.md) — WHO, CDC/AAP, AASM, and National Sleep Foundation sources
+* [Adaptive Nap Predictor Spec](docs/adaptive-nap-predictor.md) — 5-step prediction formula & calibration rules
+* [Color Palette & Design Tokens](docs/color-palette.md) — Complete hex, gradient, typography, and elevation tokens
 
 ---
 

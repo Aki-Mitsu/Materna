@@ -7,30 +7,43 @@ import { NextNapPredictor } from '@/components/postpartum/NextNapPredictor';
 import { MaternalMoodReflection } from '@/components/postpartum/MaternalMoodReflection';
 import { NewbornGrowthMilestones } from '@/components/postpartum/NewbornGrowthMilestones';
 import { SerenityAudioPlayer } from '@/components/postpartum/SerenityAudioPlayer';
+import { ScrollReveal } from '@/components/shared/ScrollReveal';
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
-      {/* 1. Serene Hero Greeting with Lotus Header, Date Pill & Featured Cards */}
-      <HeroGreeting />
+    <div className="space-y-4 sm:space-y-6">
+      {/* 1. Top Div: Serene Hero Greeting (separate immediate reveal) */}
+      <ScrollReveal immediate>
+        <HeroGreeting />
+      </ScrollReveal>
 
-      {/* 2. Responsive Dashboard Grid */}
+      {/* 2. Responsive Dashboard Grid (scroll-triggered div-by-div reveal) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        {/* Left Column (7 cols): unchanged. Its height sets the height of the whole row. */}
+        {/* Left Column (7 cols) */}
         <div className="lg:col-span-7 space-y-4 sm:space-y-6">
-          <BabyQuickLogSummary />
-          <NextNapPredictor />
-          <NewbornGrowthMilestones />
+          <ScrollReveal>
+            <BabyQuickLogSummary />
+          </ScrollReveal>
+          <ScrollReveal>
+            <NextNapPredictor />
+          </ScrollReveal>
+          <ScrollReveal>
+            <NewbornGrowthMilestones />
+          </ScrollReveal>
         </div>
 
-        {/* Right Column (5 cols): on wide screens (xl+) it is exactly as tall as the left column,
-            and the music player (player + track list side by side) fills the space under the mood card. */}
+        {/* Right Column (5 cols) */}
         <div className="lg:col-span-5 relative">
           <div className="flex flex-col gap-4 sm:gap-6 xl:absolute xl:inset-0">
-            <MaternalMoodReflection />
-            <div className="flex-1 min-h-0 flex flex-col [&>*]:flex-1 [&>*]:min-h-0">
+            <ScrollReveal delayMs={60}>
+              <MaternalMoodReflection />
+            </ScrollReveal>
+            <ScrollReveal
+              delayMs={100}
+              className="flex-1 min-h-0 flex flex-col [&>*]:flex-1 [&>*]:min-h-0"
+            >
               <SerenityAudioPlayer />
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </div>

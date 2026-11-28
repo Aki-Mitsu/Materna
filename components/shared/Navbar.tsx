@@ -16,7 +16,8 @@ import {
   Check,
 } from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
-import { calculatePostpartumAge, getMinutesSince, formatDuration } from '@/lib/utils';
+import { calculatePostpartumAge, getMinutesSince, formatDuration, formatTimeAgo } from '@/lib/utils';
+import { predictNextNap } from '@/lib/napPredictor';
 import { LotusIcon } from './LotusIcon';
 
 const FEED_INTERVAL_MINS = 180; // 3 hours standard newborn feed interval
@@ -81,11 +82,7 @@ export function Navbar() {
   const babyName = profile.baby_name || 'Baby';
 
   // Dynamic Notification Insights (synchronized with NextNapPredictor)
-  const wakeWindowMins = postData.recommendedWakeWindowMins || 75;
   const napTarget = Number(profile.nap_target || 4);
-  const awakeMins = Math.min(240, getMinutesSince(lastWakeTimestamp, clientNowMs));
-  const remainingNapMins = Math.max(0, wakeWindowMins - awakeMins);
-
   const isHydrated = clientNowMs !== undefined;
   const effectiveMs = clientNowMs ?? new Date(lastWakeTimestamp).getTime() + 45 * 60000;
   const utcTodayStr = isHydrated ? new Date(effectiveMs).toISOString().split('T')[0] : '';
@@ -93,6 +90,16 @@ export function Navbar() {
     ? babyLogs.filter((l) => l.log_type === 'sleep' && l.timestamp.startsWith(utcTodayStr)).length
     : babyLogs.filter((l) => l.log_type === 'sleep').length;
   const nextNapNumber = Math.min(napTarget, todaySleepCount + 1);
+
+  const prediction = predictNextNap({
+    babyWeeks: postData.weeks,
+    napTarget,
+    nextNapNumber,
+    babyLogs,
+  });
+  const wakeWindowMins = prediction.targetWakeWindowMins;
+  const awakeMins = Math.min(360, getMinutesSince(lastWakeTimestamp, clientNowMs));
+  const remainingNapMins = Math.max(0, wakeWindowMins - awakeMins);
 
   const wakeTimeMs = new Date(lastWakeTimestamp).getTime() || effectiveMs - 45 * 60000;
   const predictedNapDate = new Date(wakeTimeMs + wakeWindowMins * 60000);
@@ -188,10 +195,8 @@ export function Navbar() {
     <header className="sticky top-0 z-30 w-full bg-[#F8F3F7]/95 backdrop-blur-md border-b border-[#EFE3EE] transition-all">
       <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between relative">
         {/* Left: Brand Logo & Title */}
-        <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 transition-transform duration-200 active:scale-95">
-          <div className="transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-6">
-            <LotusIcon className="w-7 h-7 sm:w-8 sm:h-8" />
-          </div>
+        <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 transition-opacity duration-200 hover:opacity-85">
+          <LotusIcon className="w-7 h-7 sm:w-8 sm:h-8" />
           <div className="flex flex-col">
             <span className="font-serif font-bold text-base sm:text-lg tracking-tight text-[#3A223E] leading-none transition-colors duration-200 group-hover:text-[#9E4875]">
               Materna
@@ -210,13 +215,13 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 ease-out ${
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors duration-200 ${
                   item.active
-                    ? 'bg-[#9E4875] text-white shadow-xs scale-[1.02]'
-                    : 'text-[#7B637E] hover:text-[#2A162B] hover:bg-[#F7EEF6] hover:scale-[1.03] active:scale-95'
+                    ? 'bg-[#9E4875] text-white shadow-xs'
+                    : 'text-[#7B637E] hover:text-[#2A162B] hover:bg-[#F7EEF6]/80'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
+                <Icon className="w-3.5 h-3.5" />
                 <span>{item.label}</span>
               </Link>
             );
@@ -230,9 +235,9 @@ export function Navbar() {
             type="button"
             onClick={() => setShowNotifications((v) => !v)}
             aria-label="Notifications"
-            className="hover-bell w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-[#58395D] flex items-center justify-center hover:bg-[#FDF9FD] hover:border-[#DEC5DB] hover:shadow-xs transition-all duration-200 active:scale-95 relative shadow-2xs border border-[#EBE0EC] cursor-pointer"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-[#58395D] flex items-center justify-center hover:bg-[#FAF4F9] hover:border-[#DEC5DB] transition-colors duration-200 relative shadow-2xs border border-[#EBE0EC] cursor-pointer"
           >
-            <Bell className="w-4 h-4 transition-transform duration-200" />
+            <Bell className="w-4 h-4" />
             {isHydrated && activeAlertsCount > 0 && (
               <span
                 suppressHydrationWarning
@@ -320,7 +325,7 @@ export function Navbar() {
                       feedDue ? 'font-bold text-[#2A162B]' : 'font-normal text-[#8E7690]'
                     }
                   >
-                    {minsSinceFeed === null
+                    {minsSinceFeed === null || minsSinceFeed >= 1440
                       ? `Log ${babyName}'s First Feed Today`
                       : remainingFeedMins > 0
                       ? `Next Feed Window in ~${formatDuration(remainingFeedMins)}`
@@ -331,8 +336,12 @@ export function Navbar() {
                       feedDue ? 'text-[#6E4D70]' : 'text-[#A892AA]'
                     }`}
                   >
-                    {minsSinceFeed !== null
-                      ? `Last fed ${formatDuration(minsSinceFeed)} ago • 3h newborn rhythm`
+                    {lastFeed && minsSinceFeed !== null
+                      ? minsSinceFeed >= 1440
+                        ? `Last logged ${formatTimeAgo(lastFeed.timestamp, clientNowMs)} • Tap to log a feed`
+                        : `Last fed ${formatTimeAgo(lastFeed.timestamp, clientNowMs)} • ${
+                            postData.weeks < 12 ? '3h newborn rhythm' : 'Regular feeding rhythm'
+                          }`
                       : 'Tap Quick-Log on the Journey page'}
                   </div>
                 </div>

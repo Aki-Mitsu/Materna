@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Moon, Lightbulb, Clock, Sun, Check } from 'lucide-react';
+import { Moon, Lightbulb, Clock, Sun, Check, AlertTriangle, RotateCcw } from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { calculatePostpartumAge, getMinutesSince, formatDuration } from '@/lib/utils';
+import { predictNextNap } from '@/lib/napPredictor';
+import { ModalPortal } from '@/components/shared/ModalPortal';
+
+const STALE_SLEEP_THRESHOLD_MINS = 300; // 5 hours: prompt user instead of logging multi-day naps
 
 export function NextNapPredictor() {
   const {
@@ -14,10 +18,12 @@ export function NextNapPredictor() {
     babySleepingSince,
     startBabySleep,
     recordBabyWakeUp,
+    discardBabySleep,
   } = useMaterna();
   const [nowMs, setNowMs] = useState<number | undefined>(undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoggingWake, setIsLoggingWake] = useState(false);
+  const [customSleepMins, setCustomSleepMins] = useState<string>('45');
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -28,15 +34,11 @@ export function NextNapPredictor() {
   }, []);
 
   const postData = calculatePostpartumAge(profile.baby_birth_date);
-  const wakeWindowMins = postData.recommendedWakeWindowMins || 75;
   const napTarget = String(profile.nap_target || 4) as '3' | '4';
 
   const isSleeping = Boolean(babySleepingSince);
   const asleepMins = isSleeping && babySleepingSince ? Math.max(0, getMinutesSince(babySleepingSince, nowMs)) : 0;
-
-  const minutesSinceWake = Math.min(240, getMinutesSince(lastWakeTimestamp, nowMs));
-  const remainingMins = Math.max(0, wakeWindowMins - minutesSinceWake);
-  const progressPercent = Math.min(100, Math.round((minutesSinceWake / wakeWindowMins) * 100));
+  const isStaleSleep = isSleeping && asleepMins >= STALE_SLEEP_THRESHOLD_MINS;
 
   // Count how many naps logged today
   const isHydrated = nowMs !== undefined;
@@ -47,12 +49,25 @@ export function NextNapPredictor() {
     : babyLogs.filter((l) => l.log_type === 'sleep').length;
   const nextNapNumber = Math.min(Number(napTarget), todaySleepCount + 1);
 
-  // Predicted clock time for next nap
+  const prediction = predictNextNap({
+    babyWeeks: postData.weeks,
+    napTarget: Number(napTarget),
+    nextNapNumber,
+    babyLogs,
+  });
+  const wakeWindowMins = prediction.targetWakeWindowMins;
+
+  const minutesSinceWake = Math.min(360, getMinutesSince(lastWakeTimestamp, nowMs));
+  const remainingMins = Math.max(0, wakeWindowMins - minutesSinceWake);
+  const progressPercent = Math.min(100, Math.round((minutesSinceWake / wakeWindowMins) * 100));
+
+  // Predicted Sweet Spot clock range for next nap
   const wakeTimeMs = new Date(lastWakeTimestamp).getTime() || effectiveMs - 45 * 60000;
-  const predictedNapDate = new Date(wakeTimeMs + wakeWindowMins * 60000);
+  const sweetStartDate = new Date(wakeTimeMs + prediction.sweetSpotStartMins * 60000);
+  const sweetEndDate = new Date(wakeTimeMs + prediction.sweetSpotEndMins * 60000);
   const predictedClockStr = isHydrated
-    ? predictedNapDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : '11:30 AM';
+    ? `${sweetStartDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} – ${sweetEndDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : '11:25 AM – 11:40 AM';
 
   const sleepingSinceClockStr = isSleeping && babySleepingSince && isHydrated
     ? new Date(babySleepingSince).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -82,14 +97,25 @@ export function NextNapPredictor() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const handleDiscardSleep = async () => {
+    if (isLoggingWake) return;
+    setIsLoggingWake(true);
+    await discardBabySleep();
+    setIsLoggingWake(false);
+    setToastMessage('Sleep timer discarded — no bloated sleep log was saved.');
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
   return (
     <section className="hover-lift bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
       {/* Toast Banner */}
       {toastMessage && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#4C3053] text-white text-xs px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <Check className="w-3.5 h-3.5 text-[#FFA6C0]" />
-          <span>{toastMessage}</span>
-        </div>
+        <ModalPortal>
+          <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-[#4C3053] text-white text-xs px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <Check className="w-3.5 h-3.5 text-[#FFA6C0] shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Top Header */}
@@ -109,13 +135,14 @@ export function NextNapPredictor() {
         </div>
 
         <span className="text-[9px] sm:text-[10px] font-semibold bg-white text-[#784776] border border-[#EFE0ED] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full shadow-2xs">
-          Wake window: {formatDuration(wakeWindowMins)}
+          {prediction.isPersonalized ? 'Adaptive' : 'Wake'} window: ~{formatDuration(wakeWindowMins)}
         </span>
       </div>
 
       {/* Recommended window / Live Sleep card */}
       <div
-        className={`rounded-xl sm:rounded-[24px] p-3.5 sm:p-5 border shadow-2xs space-y-2.5 sm:space-y-3 transition-colors duration-300 ${
+        style={{ '--reveal-order': 1 } as React.CSSProperties}
+        className={`reveal-child rounded-xl sm:rounded-[24px] p-3.5 sm:p-5 border shadow-2xs space-y-2.5 sm:space-y-3 transition-colors duration-300 ${
           isSleeping
             ? 'bg-gradient-to-br from-[#FAF3FB] via-[#F6ECF7] to-white border-[#DEC7DF]'
             : 'bg-white border-[#ECE0EC]'
@@ -140,15 +167,27 @@ export function NextNapPredictor() {
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {isSleeping ? (
-              <button
-                type="button"
-                disabled={isLoggingWake}
-                onClick={() => handleWakeUp()}
-                className="text-[10px] sm:text-xs font-bold bg-[#9E4875] hover:bg-[#863B62] active:scale-95 text-white px-3 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Sun className="w-3.5 h-3.5 text-[#FFD6E3]" />
-                <span>{isLoggingWake ? 'Logging...' : 'Baby Just Woke Up'}</span>
-              </button>
+              isStaleSleep ? (
+                <button
+                  type="button"
+                  disabled={isLoggingWake}
+                  onClick={handleDiscardSleep}
+                  className="text-[10px] sm:text-xs font-bold bg-[#FDE8EC] hover:bg-[#FAD4DE] active:scale-95 text-[#9E2B4B] px-3 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Discard Timer</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isLoggingWake}
+                  onClick={() => handleWakeUp()}
+                  className="text-[10px] sm:text-xs font-bold bg-[#9E4875] hover:bg-[#863B62] active:scale-95 text-white px-3 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Sun className="w-3.5 h-3.5 text-[#FFD6E3]" />
+                  <span>{isLoggingWake ? 'Logging...' : 'Baby Just Woke Up'}</span>
+                </button>
+              )
             ) : (
               <>
                 <button
@@ -179,12 +218,16 @@ export function NextNapPredictor() {
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-[#69486F] to-[#9E4875] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Moon className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="font-serif text-xl sm:text-2xl font-black text-[#2A162B] leading-none">
-                Sleeping for {formatDuration(asleepMins)}
+                {isStaleSleep
+                  ? `Timer running (${formatDuration(asleepMins)})`
+                  : `Sleeping for ${formatDuration(asleepMins)}`}
               </div>
-              <div className="text-[11px] sm:text-xs text-[#826684] mt-1 font-medium">
-                Asleep since {sleepingSinceClockStr || 'just now'} • Tracking exact duration
+              <div className="text-[11px] sm:text-xs text-[#826684] mt-1 font-medium break-words">
+                {isStaleSleep
+                  ? `Started at ${sleepingSinceClockStr || 'earlier'} • Looks like you forgot to stop it`
+                  : `Asleep since ${sleepingSinceClockStr || 'just now'} • Tracking exact duration`}
               </div>
             </div>
           </div>
@@ -193,13 +236,25 @@ export function NextNapPredictor() {
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-[#9E4875] to-[#DF6385] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="font-serif text-xl sm:text-2xl font-black text-[#2A162B] leading-none">
                 {formatRemaining(remainingMins)}
               </div>
-              <div className="text-[11px] sm:text-xs text-[#826684] mt-1 font-medium">
-                Approx. {predictedClockStr} • Nap #{nextNapNumber} ({formatDuration(minutesSinceWake)} awake)
+              <div className="text-[11px] sm:text-xs text-[#826684] mt-1 font-medium break-words">
+                Sweet spot: {predictedClockStr} • Nap #{nextNapNumber} ({formatDuration(minutesSinceWake)} awake)
               </div>
+              {prediction.reasons.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {prediction.reasons.map((reason) => (
+                    <span
+                      key={reason}
+                      className="text-[9px] sm:text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F7EDF5] text-[#784776] border border-[#EBE0EC]"
+                    >
+                      {reason}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -234,42 +289,106 @@ export function NextNapPredictor() {
         )}
       </div>
 
-      {/* Tip Callout Box */}
-      <div
-        className={`rounded-xl sm:rounded-2xl p-3 sm:p-4 border flex items-start gap-2 sm:gap-2.5 transition-colors duration-300 ${
-          isSleeping
-            ? 'bg-[#F7EFF8] border-[#E8D4EB]'
-            : 'bg-[#FFF4EE] border-[#FBE0D4]'
-        }`}
-      >
-        <Lightbulb
-          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 mt-0.5 ${
-            isSleeping ? 'text-[#8E498E]' : 'text-[#C2623C]'
-          }`}
-        />
-        <p
-          className={`text-[11px] sm:text-xs leading-relaxed ${
-            isSleeping ? 'text-[#5B3760]' : 'text-[#7A442E]'
+      {/* Tip Callout Box / Stale Timer Recovery */}
+      {isStaleSleep ? (
+        <div className="rounded-xl sm:rounded-2xl p-3.5 sm:p-4 border bg-[#FFF4EE] border-[#F7D1B8] space-y-3 transition-colors duration-300">
+          <div className="flex items-start gap-2 sm:gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D96B27]" />
+            <div className="text-[11px] sm:text-xs leading-relaxed text-[#7A442E]">
+              <strong className="font-bold text-[#5C2B18]">Forgot to stop the sleep timer?</strong>{' '}
+              To avoid logging a {formatDuration(asleepMins)} nap, pick how long baby actually slept or discard this timer.
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: '30m', mins: 30 },
+              { label: '45m', mins: 45 },
+              { label: '1h', mins: 60 },
+              { label: '1h 30m', mins: 90 },
+              { label: '2h', mins: 120 },
+            ].map((preset) => (
+              <button
+                key={preset.mins}
+                type="button"
+                disabled={isLoggingWake}
+                onClick={() => handleWakeUp(preset.mins)}
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-[#7A442E] border border-[#F7D1B8] hover:bg-[#9E4875] hover:text-white hover:border-[#9E4875] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {preset.label}
+              </button>
+            ))}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const parsed = parseInt(customSleepMins, 10);
+                if (Number.isFinite(parsed) && parsed > 0) {
+                  handleWakeUp(Math.min(720, parsed));
+                }
+              }}
+              className="flex items-center gap-1 w-full sm:w-auto sm:ml-auto pt-1 sm:pt-0"
+            >
+              <input
+                type="number"
+                min={1}
+                max={720}
+                value={customSleepMins}
+                onChange={(e) => setCustomSleepMins(e.target.value)}
+                aria-label="Actual nap duration in minutes"
+                className="w-16 px-2 py-1 rounded-lg bg-white border border-[#F7D1B8] text-[11px] font-semibold text-[#2A162B] focus:outline-hidden focus:ring-1 focus:ring-[#9E4875]"
+              />
+              <span className="text-[10px] font-semibold text-[#7A442E]">min</span>
+              <button
+                type="submit"
+                disabled={isLoggingWake}
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#9E4875] hover:bg-[#863B62] text-white transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Log Nap
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`rounded-xl sm:rounded-2xl p-3 sm:p-4 border flex items-start gap-2 sm:gap-2.5 transition-colors duration-300 ${
+            isSleeping
+              ? 'bg-[#F7EFF8] border-[#E8D4EB]'
+              : 'bg-[#FFF4EE] border-[#FBE0D4]'
           }`}
         >
-          {isSleeping ? (
-            <>
-              <strong className="font-bold text-[#421D47]">Baby is resting:</strong>{' '}
-              Keep the room quiet and dimly lit. The live sleep timer is active and will calculate the exact minutes automatically when you tap &ldquo;Baby Just Woke Up&rdquo;.
-            </>
-          ) : (
-            <>
-              <strong className="font-bold text-[#5C2B18]">Actionable sleepy cues:</strong>{' '}
-              {remainingMins <= 20
-                ? `Nap window is approaching within ${formatDuration(remainingMins)}! Dim the lights, swaddle, and start white noise now before overtiredness begins.`
-                : 'Watch for subtle cues like gaze aversion, turning head away from lights, red eyebrows, or gentle eye rubbing before fussiness sets in.'}
-            </>
-          )}
-        </p>
-      </div>
+          <Lightbulb
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 mt-0.5 ${
+              isSleeping ? 'text-[#8E498E]' : 'text-[#C2623C]'
+            }`}
+          />
+          <p
+            className={`text-[11px] sm:text-xs leading-relaxed ${
+              isSleeping ? 'text-[#5B3760]' : 'text-[#7A442E]'
+            }`}
+          >
+            {isSleeping ? (
+              <>
+                <strong className="font-bold text-[#421D47]">Baby is resting:</strong>{' '}
+                Keep the room quiet and dimly lit. The live sleep timer is active and will calculate the exact minutes automatically when you tap &ldquo;Baby Just Woke Up&rdquo;.
+              </>
+            ) : (
+              <>
+                <strong className="font-bold text-[#5C2B18]">Actionable sleepy cues:</strong>{' '}
+                {remainingMins <= 20
+                  ? `Nap window is approaching within ${formatDuration(remainingMins)}! Dim the lights, swaddle, and start white noise now before overtiredness begins.`
+                  : 'Watch for subtle cues like gaze aversion, turning head away from lights, red eyebrows, or gentle eye rubbing before fussiness sets in.'}
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       {/* Nap Count Selectors */}
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between pt-0.5 sm:pt-1">
+      <div
+        style={{ '--reveal-order': 3 } as React.CSSProperties}
+        className="reveal-child flex flex-col sm:flex-row gap-2 sm:items-center justify-between pt-0.5 sm:pt-1"
+      >
         <div className="text-[11px] sm:text-xs font-bold text-[#634466]">
           Nap target today ({todaySleepCount} of {napTarget} completed)
         </div>

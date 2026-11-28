@@ -1,183 +1,147 @@
-# **Materna: Dynamic Feature Implementation Plan**
+# Materna: Feature-by-Feature Implementation & Clinical Application
 
-This document audits all currently **static, simulated, or local-only** features across the **Materna** codebase and defines the technical implementation plan to make every module fully dynamic, data-driven, and persisted in **Supabase**.
-
----
-
-## **1. Audit Summary: Static vs. Dynamic Status**
-
-| Module / Component | Current State | What Needs to Become Dynamic |
-| :---- | :---- | :---- |
-| **Postpartum Age Engine** (`lib/utils.ts`) | Uses a static anchor date (`2026-10-24`) by default | Compute real-time age against `new Date()` so any baby birth date reflects true live weeks & days. |
-| **Baby Quick-Log Summary** (`BabyQuickLogSummary.tsx`) | Hardcoded fallback counts (`6` feeds, `5` diapers, `5.2h` sleep) and static `"12m ago"` / `"45m ago"` labels | Compute real daily totals (starting at `0`), real relative timestamps (`formatTimeAgo`), plus a live log history drawer with delete support. |
-| **Next Nap Predictor** (`NextNapPredictor.tsx`) | Hardcoded `minutesSinceWake = 45`, static `"Approx. 11:30 AM • Nap #2"`, and unpersisted nap target | Calculate live elapsed wake time from the latest `sleep` log (or a live "Wake Up / Start Nap" timer), real predicted clock time, and actual nap count today. |
-| **Newborn Growth & Milestones** (`NewbornGrowthMilestones.tsx`) | Hardcoded WHO stats (`11.4 lbs`, `22.8 in`, `15.4 in`) and ephemeral `useState` checklist | Persist completed milestones & custom baby measurements (weight, length, head circ.) to Supabase; dynamically filter milestones by current postpartum week. |
-| **Mood Reflection & Donut Chart** (`MaternalMoodReflection.tsx`) | Hardcoded `88%` heart score, `123` count, and fixed `65% / 15% / 20%` SVG donut arcs | Compute mindfulness score, week-over-week delta, total check-ins, and Happy/Calm/Fragile donut percentages & SVG `strokeDasharray` from `moodLogs`. |
-| **7-Day Mood & Root-Cause Analytics** (`app/(dashboard)/mood/page.tsx`) | Hardcoded `weekTrend` (Mon–Sun) and `tagStats` arrays; ignores `moodLogs` from context | Aggregate the last 7 days of `maternal_mood_logs` for the bar chart, compute real average score, correlate with daily sleep hours, and rank real tag frequencies. |
-| **Maternal Recovery & Hydration Hub** (`app/(dashboard)/recovery/page.tsx`) | `waterGlasses` and `completedExercises` reset on page refresh; static Week 6 recovery cards | Persist daily hydration count and completed exercises in Supabase (`maternal_recovery_logs` table); adapt bodily recovery checkpoints to the mother's actual postpartum week. |
-| **Serenity Audio Player** (`SerenityAudioPlayer.tsx`) | Simulated UI toggle (no real audio playback; progress bar jumps between `28%` and `64%`) | Implement real Web Audio API / HTML5 `<audio>` ambient sound generation & playback, live time scrubber, `-15s / +15s` seek, and persisted favorite tracks. |
-| **Sanctuary AI Companion** (`AiAssistantModal.tsx`, `app/api/ai/route.ts`) | Modal uses client-side `setTimeout` with 4 hardcoded keyword replies; never calls `/api/ai` | Connect `AiAssistantModal` to `/api/ai`, integrate LLM API (Gemini / OpenAI) with live maternal & baby context (age, recent logs, mood), and persist chat history. |
-| **Onboarding Focus & Notifications** (`onboarding/page.tsx`, `Navbar.tsx`) | Step 2 `primaryFocus` selection is discarded on submit; Navbar bell icon has no handler | Save `primary_focus` array to `profiles` table to customize dashboard highlights; add interactive notifications popover for nap/hydration/mood reminders. |
+This document maps every core feature in **Materna** to its **clinical/scientific foundation** (detailed in [reference.md](reference.md)) and documents **how it is implemented** across the application, database, and UI.
 
 ---
 
-## **2. Detailed Feature-by-Feature Implementation Specs**
+## Feature 1: 52-Week Infant Developmental Engine & Animated Stage Visuals
 
-### **Phase 1: Core Time Engine & Baby Tracking Intelligence**
+### Clinical Reference
+* **WHO Child Growth Standards (0–24 Months):** Sex-pooled 50th-percentile ($P_{50}$) non-linear weight and length velocity curves and Z-score percentile distributions.
+* **CDC & AAP 2022 Milestone Surveillance Revision (Zubler et al., 2022):** Weekly sequencing across Motor, Cognitive, Language, and Social domains using the $\ge 75\%$ population attainment criterion.
 
-#### **1.1 Real-Time Postpartum Age Calculation**
-* **File:** [`lib/utils.ts`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/lib/utils.ts)
-* **Current Issue:** `calculatePostpartumAge()` defaults to `STATIC_STABLE_ANCHOR` (`2026-10-24`), causing newly created accounts with recent baby birth dates to miscalculate weeks/days.
-* **Implementation:**
-  * Use `new Date()` on the client (or pass current date after hydration) so `weeks`, `days`, `totalDays`, `recoveryStage`, and `recommendedWakeWindowMins` reflect real wall-clock time.
-  * Add a `formatTimeAgo(isoTimestamp: string)` helper that returns `"Just now"`, `"14m ago"`, `"2h 10m ago"`, etc., and refreshes every 60 seconds.
-
-#### **1.2 Dynamic Baby Quick-Log Summary & Log History**
-* **File:** [`components/postpartum/BabyQuickLogSummary.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/postpartum/BabyQuickLogSummary.tsx)
-* **Current Issues:**
-  * Lines 34–36 use `|| 6`, `|| 5`, `|| 5.2` fallbacks, so an empty day still displays 6 feeds, 5 diapers, and 5.2h sleep.
-  * Lines 121, 148, and 177 hardcode `"12m ago"`, `"45m ago"`, and `"Awake 45m"`.
-  * Logged items cannot be viewed in a list or deleted.
-* **Implementation:**
-  * Remove the `|| 6`, `|| 5`, `|| 5.2` fallbacks so true counts (`0`, `1`, `2`...) are shown from `todayLogs`.
-  * Compute relative time since `lastFeed?.timestamp`, `lastDiaper?.timestamp`, and `lastSleep?.timestamp` using `formatTimeAgo()` (showing `"No logs today"` when empty).
-  * Add a **"Today's Activity Timeline"** collapsible list below the quick-log bar showing today's individual feed/diaper/sleep entries with a delete button (`deleteBabyLog(id)` in `MaternaContext` + Supabase `DELETE`).
-
-#### **1.3 Live Next Nap Predictor & Wake Window Timer**
-* **File:** [`components/postpartum/NextNapPredictor.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/postpartum/NextNapPredictor.tsx)
-* **Current Issues:**
-  * `minutesSinceWake = 45` is hardcoded on line 15.
-  * `"Approx. 11:30 AM • Nap #2"` and `"Woke 45m ago"` are static strings.
-* **Implementation:**
-  * Derive `lastWakeTimestamp` from the most recent `sleep` log in `babyLogs` (or allow a 1-tap **"Baby Woke Up Now"** / **"Start Nap Timer"** button).
-  * Calculate `minutesSinceWake = Math.floor((Date.now() - lastWakeTime) / 60000)` using a 30-second interval timer.
-  * Calculate the exact predicted nap clock time (`new Date(lastWakeTime + wakeWindowMins * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })`).
-  * Compute `currentNapNumber = todaySleepLogs.length + 1` (e.g., `Nap #3 of 4`).
-  * Persist the user's selected `napTarget` (`3` or `4` naps) in `profiles` or `localStorage`.
-
-#### **1.4 Dynamic Newborn Growth & Milestones Tracker**
-* **Files:** [`components/postpartum/NewbornGrowthMilestones.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/postpartum/NewbornGrowthMilestones.tsx), [`components/shared/HeroGreeting.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/shared/HeroGreeting.tsx)
-* **Current Issues:**
-  * `11.4 lbs`, `22.8 in`, and `15.4 in` are static strings in `NewbornGrowthMilestones.tsx`.
-  * `completedMilestones` resets on page reload.
-* **Implementation:**
-  * Pull baseline reference metrics for the baby's current week from `BABY_52_WEEKS` or allow mothers to log custom pediatric checkup measurements (`weight_lbs`, `length_in`, `head_circ_in`) saved to `profiles`.
-  * Persist `completed_milestones` (`TEXT[]`) in `profiles` so checked-off milestones sync across devices.
+### How We Applied It
+* **52-Week Dataset (`lib/data/babyMilestones52.ts`):** Stores week-by-week titles, developmental categories, summaries, actionable parent tips, and WHO median weight/length benchmarks (`kg`/`lbs`, `cm`/`in`).
+* **Real-Time Age Engine (`lib/utils.ts`):** `calculatePostpartumAge()` parses local `YYYY-MM-DD` birth dates against the live client clock to compute exact `weeks`, `days`, and `totalDays` (never resetting to a static anchor).
+* **Dynamic 13-Stage Animated Baby Visuals (`components/shared/HeroGreeting.tsx`, `app/globals.css`, `public/images/baby-stages/0month.png–12month.png`):**
+  * Automatically maps infant age (`0–1w` Newborn through `45–52w` 12 Months) to its corresponding illustration.
+  * Applies stage-specific CSS animations with `prefers-reduced-motion` support:
+    * **Newborn (`0month`):** Exact `clip-path` isolation so only the two outer `z z Z` letters float gently while the swaddled baby rests.
+    * **Month 2 (`2month`):** Gentle limb-kicking animation (`.animate-baby-limbs`).
+    * **Months 1, 3–12:** Feathered radial-mask head tilt (`.animate-baby-head`) parameterized per stage via `--head-x`, `--head-y`, `--pivot-x`, `--pivot-y`, and radii CSS variables.
+* **WHO Growth Tracking & 1st Birthday Celebration (`NewbornGrowthMilestones.tsx`, `HeroGreeting.tsx`):**
+  * Logistic Z-score approximation computes infant weight and length percentiles (`1st–99th %ile`) with instant `cm/kg` &harr; `in/lbs` switching.
+  * Persists measurements to `public.growth_measurements` and completed milestones to `profiles.completed_milestones` (firing `canvas-confetti` on check-off).
+  * Triggers a **1st Birthday Celebration Modal** (`ModalPortal` + multi-burst confetti) once `totalDays >= 365`, persisted in `localStorage` with a replayable **`1 Year Old!`** badge.
 
 ---
 
-### **Phase 2: Dynamic Mood Analytics & Nervous System Regulation**
+## Feature 2: Adaptive Sweet-Spot Nap Predictor & Live Sleep Timer
 
-#### **2.1 Real-Time Mood Donut & Mindfulness Heart Metrics**
-* **File:** [`components/postpartum/MaternalMoodReflection.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/postpartum/MaternalMoodReflection.tsx)
-* **Current Issues:**
-  * Heart card displays static `88%` and `Statistics up 15%`.
-  * Donut chart displays static `123` check-ins and hardcoded `65% Happy / 15% Calm / 20% Fragile` SVG arcs.
-* **Implementation:**
-  * Compute from `moodLogs`:
-    * **Happy %:** `score >= 4` (*Grounded* & *Joyful*)
-    * **Calm %:** `score === 3` (*Balanced*)
-    * **Fragile %:** `score <= 2` (*Depleted* & *Fragile*)
-  * Dynamically calculate SVG `strokeDasharray` and `strokeDashoffset` from the real percentages (circumference $2 \pi r \approx 238.76$).
-  * Display total `moodLogs.length` in the center of the donut and compute the real wellness percentage `(averageScore / 5) * 100` inside the 3D Glowing Heart.
-  * When clicking **"Learn more" / "Add Reflection Note"**, display recent journal notes below the check-in card.
+### Clinical Reference
+* **Two-Process Model of Sleep Regulation (Borbély, 1982; 2016):** Homeostatic sleep pressure (**Process S**, adenosine accumulation) governs awake tolerance across the first year.
+* **AASM / AAP Consensus Statement (Paruthi et al., 2016) & National Sleep Foundation:** 24-hour sleep targets (`14–17h` for 0–3m; `12–16h` for 4–11m) and age-specific daytime wake windows (`30–60m` at 0–3w expanding to `180–240m` at 36–52w).
+* **HPA Axis & Overtiredness (Gunnar & Donzella, 2002; Mindell et al., 2015):** Exceeding wake windows triggers cortisol/adrenaline spikes that impair settling; short catnaps (`< 35m`) only partially clear sleep pressure.
 
-#### **2.2 Live 7-Day Mood Trajectory & Root-Cause Tag Aggregation**
-* **File:** [`app/(dashboard)/mood/page.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/app/(dashboard)/mood/page.tsx)
-* **Current Issues:**
-  * `weekTrend` (lines 35–43) and `tagStats` (lines 45–52) are hardcoded arrays.
-  * The sleep-correlation callout banner (line 119) is static text.
-* **Implementation:**
-  * Generate the last 7 calendar days dynamically (`Mon`, `Tue`, etc.) and map each day to the user's logged `score` in `moodLogs`.
-  * Compute the real 7-day average score (e.g., `3.8 / 5.0`) and dynamic status badge (*Healthy Equilibrium*, *Gentle Care Needed*, *Thriving*).
-  * Aggregate all `tags` across `moodLogs` to compute exact counts and percentages for the **Root Cause & Contextual Tagging** progress bars.
-  * Generate a dynamic insight banner based on the highest-frequency tag and lowest-scoring day.
+### How We Applied It
+* **Adaptive Prediction Engine (`lib/napPredictor.ts`, documented in [adaptive-nap-predictor.md](adaptive-nap-predictor.md)):**
+  1. **52-Week Age Baseline (`getBaseWakeWindowMins`):** Full 0–52 week lookup calibrated to `3` vs `4` daily nap targets.
+  2. **Personal Rolling Calibration:** Extracts observed daytime wake windows from recent `baby_logs` (`sleep`), filters out overnight gaps (`> 360m`) and invalid overlaps (`< 25m`), and blends **70% personal average + 30% age baseline** once `>= 3` valid naps exist.
+  3. **Diurnal Progression:** Applies `0.85x` for Nap #1 (morning window) and `1.15x` for the final pre-bedtime window.
+  4. **Short-Nap Recovery:** Multiplies the next wake window by `0.85x` whenever the previous nap lasted `< 35m`.
+  5. **Sweet-Spot Window & Reason Tags:** Outputs a 15-minute Sweet Spot clock range (`-7m` to `+8m`) plus explanation chips (e.g., *Learned from 5 naps*, *Morning window*, *Shortened after 28m nap*).
+* **Live Start-to-Wake Timer & Forgotten-Timer Safeguard (`components/postpartum/NextNapPredictor.tsx`, `lib/context/MaternaContext.tsx`):**
+  * Tapping **"Baby Went to Sleep"** persists `profiles.baby_sleeping_since` and ticks live elapsed minutes.
+  * Tapping **"Baby Just Woke Up"** logs the exact duration into `baby_logs` and resets `profiles.last_wake_at`.
+  * **Stale-Timer Guard (`>= 300m` / 5 hours):** Automatically switches to a recovery prompt with quick presets (`30m`, `45m`, `1h`, `1h 30m`, `2h`), custom minutes input, and **Discard Timer** (`discardBabySleep()`) so forgotten timers never save multi-day naps.
+* **Synchronized Bell Alerts (`components/shared/Navbar.tsx`):** Uses the same `predictNextNap()` calculation so top-bar notifications match the dashboard card.
 
 ---
 
-### **Phase 3: Maternal Recovery & Hydration Persistence**
+## Feature 3: One-Tap Newborn Care Logger & Activity Timeline
 
-#### **3.1 Persistent Daily Hydration, Exercise Checklist & Stage-Aware Recovery**
-* **File:** [`app/(dashboard)/recovery/page.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/app/(dashboard)/recovery/page.tsx)
-* **Current Issues:**
-  * `waterGlasses` (`useState(6)`) and `completedExercises` (`useState(['ex-1'])`) are lost when navigating away or refreshing.
-  * `recoveryMilestones` always show Week 6 statuses even if `postData.weeks` is Week 2 or Week 14.
-* **Implementation:**
-  * Add a `maternal_recovery_logs` table (or store daily recovery state in `MaternaContext` + Supabase) keyed by `(user_id, logged_date)` storing:
-    * `water_glasses` (`INTEGER`, 0–10)
-    * `completed_exercises` (`TEXT[]`)
-  * Make `recoveryMilestones` dynamic based on `postData.weeks` (e.g., Weeks 1–2: *Lochia Rubra / Early Involution*, Weeks 3–5: *Lochia Serosa / Pelvic Rest*, Weeks 6+: *Uterine Involution Complete / Lochia Alba*).
+### Clinical Reference
+* **Neonatal Pediatric Care Standards:** Tracking feeding frequency (3h newborn rhythm transitioning to regular infant intervals) and wet diaper output (`6+` wet diapers/day) validates healthy hydration and milk transfer.
 
----
-
-### **Phase 4: Real Web Audio Synthesis & Playback (`SerenityAudioPlayer`)**
-
-#### **4.1 Functional Soundscape Audio Engine**
-* **File:** [`components/postpartum/SerenityAudioPlayer.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/postpartum/SerenityAudioPlayer.tsx)
-* **Current Issues:**
-  * Clicking Play/Pause only toggles a CSS width (`w-[28%]` vs `w-[64%]`) and static time label (`0:35` vs `1:24`) with no sound.
-  * Rewind (`-15s`) and Fast-Forward (`+15s`) buttons have no `onClick` handlers.
-* **Implementation:**
-  * Build a zero-dependency **Web Audio API Synthesizer / Ambient Soundscape Generator** (generating soothing pink/brown womb noise, gentle rain filtering, soft stream binaural waves, and ambient harmonic chords) or connect real audio streams so every track plays real, soothing audio in the browser.
-  * Implement a real `currentTime` and `duration` timer with interactive progress bar scrubbing, functional `-15s` / `+15s` seek buttons, and per-track favorite persistence.
+### How We Applied It
+* **Quick-Log Dashboard (`components/postpartum/BabyQuickLogSummary.tsx`):**
+  * Computes live daily totals (`feedsCount`, `diapersCount`, `sleepMinsToday`) directly from `baby_logs` (zero hardcoded fallbacks) with live `formatTimeAgo()` relative timestamps.
+  * Provides 1-tap quick buttons (`+ Nurse L`, `+ Nurse R`, `+ Wet Diaper`) and detailed edit modals for nursing side/duration, bottle `ml`, diaper type, and sleep duration.
+* **Recent Activity History & Safe Deletion (`BabyQuickLogSummary.tsx`, `ConfirmDeleteModal.tsx`):**
+  * Full-screen `<ModalPortal>` timeline with pinned header/footer and scrollable log list.
+  * Deleting any history item triggers `ConfirmDeleteModal` first; deleting a sleep log automatically re-syncs `profiles.last_wake_at` to the previous real sleep log.
+* **Age-Aware Feed Notifications (`Navbar.tsx`):** Uses `formatTimeAgo()` so multi-day gaps display cleanly (e.g., *Last logged 9d ago*) and adapts the rhythm label for `< 12` weeks vs older infants.
 
 ---
 
-### **Phase 5: Live Context-Aware AI Companion**
+## Feature 4: Maternal Physical Recovery, Pelvic Floor & Hydration Hub
 
-#### **5.1 Connect `AiAssistantModal` to `/api/ai` with Real User Context**
-* **Files:** [`components/shared/AiAssistantModal.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/components/shared/AiAssistantModal.tsx), [`app/api/ai/route.ts`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Originae/app/api/ai/route.ts)
-* **Current Issues:**
-  * `AiAssistantModal.tsx` uses a local `setTimeout` instead of calling `/api/ai`.
-  * Responses do not incorporate the user's actual baby logs, mood score, or postpartum week.
-* **Implementation:**
-  * Wire `AiAssistantModal.tsx` to `POST /api/ai` passing `{ messages, context: { profile, postpartumWeeks, todayFeedsCount, todayDiapersCount, todaySleepHours, latestMood } }`.
-  * Upgrade `/api/ai/route.ts` to support live LLM generation (via Gemini / OpenAI API key if configured, with an expanded, context-aware clinical fallback engine that references the mother's actual name, baby's name, current week, and today's logged metrics).
-  * Persist chat message history in `MaternaContext` so closing and reopening the modal preserves the conversation.
+### Clinical Reference
+* **ACOG Fourth-Trimester Postpartum Care Guidelines:** Recognizes continuous maternal rehabilitation across the first year, distinguishing acute healing from progressive core/pelvic floor reintegration and lactation hydration needs.
 
----
-
-### **Phase 6: Database Schema Additions (`supabase/migrations/`)**
-
-To support full persistence of all dynamic features above, apply the following schema expansion in Supabase SQL Editor:
-
-```sql
--- 1. Add growth metrics, focus preferences & milestones to profiles
-ALTER TABLE public.profiles
-  ADD COLUMN IF NOT EXISTS primary_focus TEXT[] DEFAULT ARRAY['Wake Windows & Sleep', 'Nursing & Milk Supply']::TEXT[],
-  ADD COLUMN IF NOT EXISTS completed_milestones TEXT[] DEFAULT ARRAY['m-1', 'm-2']::TEXT[],
-  ADD COLUMN IF NOT EXISTS nap_target INTEGER DEFAULT 4,
-  ADD COLUMN IF NOT EXISTS baby_weight_lbs NUMERIC(4,1),
-  ADD COLUMN IF NOT EXISTS baby_length_in NUMERIC(4,1),
-  ADD COLUMN IF NOT EXISTS baby_head_in NUMERIC(4,1);
-
--- 2. Create Daily Maternal Recovery & Hydration Table
-CREATE TABLE IF NOT EXISTS public.maternal_recovery_logs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  logged_date DATE NOT NULL DEFAULT CURRENT_DATE,
-  water_glasses INTEGER NOT NULL DEFAULT 0 CHECK (water_glasses BETWEEN 0 AND 15),
-  completed_exercises TEXT[] DEFAULT ARRAY[]::TEXT[],
-  updated_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(user_id, logged_date)
-);
-
-ALTER TABLE public.maternal_recovery_logs ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Users can manage their own recovery logs" ON public.maternal_recovery_logs;
-CREATE POLICY "Users can manage their own recovery logs"
-  ON public.maternal_recovery_logs FOR ALL
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-```
+### How We Applied It
+* **4-Stage 52-Week Curriculum (`lib/data/maternalRecovery52.ts`, `app/(dashboard)/recovery/page.tsx`):**
+  * Dynamically selects Stage 1 (Weeks 1–3: Acute Healing), Stage 2 (Weeks 4–7: Tissue Remodeling), Stage 3 (Weeks 8–16: Core & Pelvic Reintegration), or Stage 4 (Weeks 17–52+: Functional Stamina) based on postpartum week.
+  * Renders a horizontally scrollable mobile stepper (4-column grid on desktop), stage-calibrated bodily checkpoints, gentle daily movement checklists, and nutrition/lactation categories.
+* **Persisted Daily Hydration & Exercise Logs (`maternal_recovery_logs`):**
+  * Keyed by `(user_id, logged_date)` so glass counts (`0–10`) and completed exercises persist across sessions, with a portal-mounted **Recovery & Hydration History** modal.
 
 ---
 
-## **3. Execution Checklist**
+## Feature 5: State of Mind Wellness & Emotional Momentum Analytics
 
-- [x] **Step 1 (Database & Context):** Run the schema expansion migration and add `deleteBabyLog`, `recoveryLog` (hydration + exercises), `completedMilestones`, and `primaryFocus` state + Supabase sync to `MaternaContext.tsx`.
-- [x] **Step 2 (Baby Status & Nap Intelligence):** Make `BabyQuickLogSummary.tsx`, `NextNapPredictor.tsx`, and `NewbornGrowthMilestones.tsx` 100% driven by real timestamps and user logs.
-- [x] **Step 3 (Mood Analytics & Donut Chart):** Make `MaternalMoodReflection.tsx` and `app/(dashboard)/mood/page.tsx` dynamically calculate all percentages, 7-day bars, and tag rankings from `moodLogs`.
-- [x] **Step 4 (Recovery Hub & Onboarding):** Connect `app/(dashboard)/recovery/page.tsx` and `app/(auth)/onboarding/page.tsx` to persist hydration, exercise completions, and focus preferences to Supabase.
-- [x] **Step 5 (Audio Player & AI Companion):** Add real Web Audio soundscape synthesis to `SerenityAudioPlayer.tsx` and connect `AiAssistantModal.tsx` to `/api/ai` with live maternal/baby context.
+### Clinical Reference
+* **Edinburgh Postnatal Depression Scale (EPDS) Principles:** Frequent, low-barrier mood self-monitoring paired with contextual trigger tracking helps surface postpartum mood and anxiety shifts early.
+* **Vagus Nerve Regulation:** Paced 4-4-4 box breathing activates parasympathetic calm during high-stress caregiving moments.
 
+### How We Applied It
+* **State of Mind Card (`components/postpartum/MaternalMoodReflection.tsx`):**
+  * 5-point check-in scale (*Depleted, Fragile, Balanced, Grounded, Joyful*) using minimal `lucide-react` outline icons (`CloudRain`, `Feather`, `Waves`, `Sprout`, `Sparkles`).
+  * Contextual trigger tags, optional journal note, bottom-center `<ModalPortal>` toast confirmations, and confirmation-guarded deletion in **Mood History**.
+* **Recency-Weighted Weekly Momentum (`lib/utils.ts` — `calculateWeeklyMoodMomentum`):**
+  * Computes an Exponential Moving Average ($\alpha = 0.4$) resetting Mondays at 12:00 AM, powering the glowing 3D heart percentage and live SVG donut chart (`Happy` / `Calm` / `Fragile`).
+* **Mood Analytics & Breathing Reset (`app/(dashboard)/mood/page.tsx`):**
+  * Live 7-day mood trajectory bar chart, `This Week` vs `All Time` root-cause tag breakdown, and an interactive 1-minute **Vagus Nerve Box Reset** (`Inhale` / `Hold` / `Exhale` 4s cycle).
+
+---
+
+## Feature 6: Serenity Audio Sanctuary
+
+### Clinical Reference
+* **Acoustic Calming Reflex & Sensory Regulation:** Continuous low-frequency pink/white noise and gentle rhythmic soundscapes mimic intra-uterine acoustics to soothe infants and lower maternal arousal.
+
+### How We Applied It
+* **Web Audio Synthesizer (`lib/serenityAudio.ts`, `components/postpartum/SerenityAudioPlayer.tsx`):**
+  * Synthesizes 5 ambient soundscapes (*Harmonious Wind*, *Silent Streams*, *Celestial Calm*, *Piano Instrument*, *Peaceful Rain*) directly in the browser with zero external audio hosting dependencies.
+  * Styled with a left-to-right lightened plum gradient (`#92699B` &rarr; `#7A5583` &rarr; `#5D3D66`), white `<LotusIcon />` emblems (`brightness-0 invert`) inside pastel track circles, volume/mute controls, playback timer, and Supabase-persisted `profiles.favorite_tracks`.
+
+---
+
+## Feature 7: Ask Materna AI Clinical Companion
+
+### Clinical Reference
+* **AAP Safe Sleep Guidelines (Moon et al., 2022):** Enforces ABCs of safe sleep (Alone, Back, bare Crib), no honey `< 12m`, no plain water `< 6m`.
+* **Postpartum Clinical Triage & Crisis Support:** Immediate escalation for postpartum hemorrhage, preeclampsia symptoms, infant fever `< 3m`, and perinatal mental health crises (`988`, `1-833-943-5746`, `911`).
+
+### How We Applied It
+* **Authenticated AI Endpoint (`app/api/ai/route.ts`, `lib/ai/guardrails.ts`):**
+  * Requires a verified Supabase session (`401` if unauthenticated) and enforces per-`user.id` rate limiting (`20 req/min` with automatic stale-bucket eviction).
+  * Fetches `full_name`, `baby_name`, and `baby_birth_date` server-side from `public.profiles` rather than trusting client-supplied profile strings.
+  * Runs deterministic pre-LLM input guardrails (`crisis`, `red_flag`, `medication`, `scope`) and post-LLM output sanitization, backed by Google Gemini (`x-goog-api-key` header) with a clinical contextual fallback engine.
+* **Chat UI (`components/shared/AiAssistantModal.tsx`):** Portal-mounted chat dialog with safety badges, one-tap crisis hotline buttons, and safe React markdown rendering (zero `dangerouslySetInnerHTML`).
+
+---
+
+## Feature 8: Onboarding, Motion Design & Responsive Sanctuary Shell
+
+### How We Applied It
+* **Blooming Sanctuary Transition (`app/(auth)/onboarding/page.tsx`, `components/shared/SanctuaryLoader.tsx`):** Replaces abrupt post-onboarding redirects with a breathing-halo Lotus medallion and an organic 3-step personalization checklist (`380ms` &rarr; `920ms` &rarr; `2150ms`) before entering `/`.
+* **Scroll-Triggered Container Reveals (`components/shared/ScrollReveal.tsx`, `app/globals.css`):** Top hero/header divs reveal immediately while lower cards reveal via `IntersectionObserver` (`380ms`) with staggered `.reveal-child` inner elements (`350ms`, `45ms` increments).
+* **Full-Screen Modals & Toasts (`components/shared/ModalPortal.tsx`):** Mounts all dialogs, delete confirmations, and bottom-center toast banners directly to `document.body` so CSS transforms never clip backdrops or jump modals.
+* **Mobile-First Responsiveness:** Enforces `min-w-0`, `flex-wrap`, and `truncate` across narrow mobile grids, minimal hover states in `Navbar.tsx`, and a floating pill `BottomNav.tsx`.
+
+---
+
+## Feature 9: Security, Privacy & Data Portability
+
+### How We Applied It
+* **Row-Level Security (`supabase/migrations/01–04`):**
+  * All 5 tables (`profiles`, `baby_logs`, `maternal_mood_logs`, `maternal_recovery_logs`, `growth_measurements`) enforce `auth.uid()` on both `USING` and `WITH CHECK` policies.
+  * `handle_new_user()` trigger safely validates `baby_birth_date` metadata against malformed casts.
+* **Hardened Auth & API Routes:**
+  * `app/auth/callback/route.ts` validates `next` to allow only same-origin relative paths (preventing open redirects).
+  * `app/api/user/export/route.ts` neutralizes CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) and sets `Cache-Control: no-store, private`.
+  * `app/api/user/delete/route.ts` verifies every table delete and resets `profiles` PII fields including `baby_sleeping_since: null`.
+* **HTTP Security Headers & Scoped Storage (`next.config.ts`, `lib/context/MaternaContext.tsx`):**
+  * Sets `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+  * Caches profile state in `sessionStorage` (cleaning up legacy `localStorage` PII entries) and logs sanitized error codes/messages.

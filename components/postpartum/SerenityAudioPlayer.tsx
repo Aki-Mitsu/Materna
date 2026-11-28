@@ -180,9 +180,9 @@ export function SerenityAudioPlayer() {
 
   return (
     // Phones/tablets: stacked. Wide screens (xl+): player on the left, track list on the right.
-    <section className="bg-gradient-to-b from-[#6A4B72] via-[#5A3B60] to-[#462B4A] rounded-2xl sm:rounded-[32px] p-4 sm:p-5 text-white shadow-xl relative overflow-hidden flex flex-col xl:flex-row gap-4 xl:gap-5">
+    <section className="bg-gradient-to-r from-[#92699B] via-[#7A5583] to-[#5D3D66] rounded-2xl sm:rounded-[32px] p-4 sm:p-5 text-white shadow-xl relative overflow-hidden flex flex-col xl:flex-row gap-4 xl:gap-5">
       {/* Background ambient lotus glow */}
-      <div className="absolute -top-16 -right-16 w-60 h-60 rounded-full bg-[#A25F88]/30 blur-3xl pointer-events-none"></div>
+      <div className="absolute -top-16 -right-16 w-60 h-60 rounded-full bg-[#C985AC]/35 blur-3xl pointer-events-none"></div>
 
       {/* LEFT: now playing + controls */}
       <div className="relative z-10 flex flex-col gap-3 xl:gap-2 xl:flex-1 xl:min-w-0 xl:min-h-0 xl:justify-between">
@@ -208,8 +208,8 @@ export function SerenityAudioPlayer() {
                 isPlaying ? 'animate-pulse scale-110' : ''
               } transition-transform`}
             ></div>
-            <div className="w-10 h-10 rounded-full bg-white/95 p-1.5 shadow-lg flex items-center justify-center border-2 border-white/40">
-              <LotusIcon className="w-6 h-6 drop-shadow-xs" />
+            <div className="w-11 h-11 rounded-full bg-[#BA588B]/75 p-1.5 shadow-lg flex items-center justify-center border-2 border-white/40">
+              <LotusIcon className="w-6 h-6 brightness-0 invert drop-shadow-xs" />
             </div>
           </div>
 
@@ -321,8 +321,8 @@ export function SerenityAudioPlayer() {
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow-xs shrink-0">
-                    <LotusIcon className="w-5 h-5" />
+                  <div className={`w-8 h-8 rounded-full ${track.iconBg} flex items-center justify-center shadow-xs shrink-0`}>
+                    <LotusIcon className="w-4.5 h-4.5 brightness-0 invert" />
                   </div>
                   <div className="min-w-0">
                     <div className={`text-xs font-bold flex items-center gap-1.5 ${isSelected ? 'text-[#F6B89E]' : 'text-white'}`}>

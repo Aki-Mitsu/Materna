@@ -6,6 +6,7 @@ import { useMaterna } from '@/lib/context/MaternaContext';
 import { formatTimeAgo, formatDuration } from '@/lib/utils';
 import type { BabyLog, BabyLogDetails } from '@/types/database';
 import { ModalPortal } from '@/components/shared/ModalPortal';
+import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 
 export function BabyQuickLogSummary() {
   const { profile, babyLogs, addBabyLog, updateBabyLog, deleteBabyLog } = useMaterna();
@@ -13,6 +14,7 @@ export function BabyQuickLogSummary() {
   const [activeModal, setActiveModal] = useState<'feed' | 'diaper' | 'sleep' | null>(null);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [showTimeline, setShowTimeline] = useState<boolean>(false);
+  const [pendingDeleteLog, setPendingDeleteLog] = useState<{ id: string; label: string } | null>(null);
   const [nowMs, setNowMs] = useState<number | undefined>(undefined);
 
   // Modal custom states
@@ -161,7 +163,8 @@ export function BabyQuickLogSummary() {
         {/* Feeds Card */}
         <div
           onClick={() => setActiveModal('feed')}
-          className="bg-[#F4EDF7] hover:bg-[#EDE1F2] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#E6D6E9] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
+          style={{ '--reveal-order': 1 } as React.CSSProperties}
+          className="reveal-child min-w-0 overflow-hidden bg-[#F4EDF7] hover:bg-[#EDE1F2] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#E6D6E9] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
         >
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[#5B3961]">
@@ -192,7 +195,8 @@ export function BabyQuickLogSummary() {
         {/* Diapers Card */}
         <div
           onClick={() => setActiveModal('diaper')}
-          className="bg-[#FDF1EB] hover:bg-[#FBE5DC] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#F6DACF] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
+          style={{ '--reveal-order': 2 } as React.CSSProperties}
+          className="reveal-child min-w-0 overflow-hidden bg-[#FDF1EB] hover:bg-[#FBE5DC] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#F6DACF] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
         >
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[#7D4934]">
@@ -219,7 +223,8 @@ export function BabyQuickLogSummary() {
         {/* Sleep Card */}
         <div
           onClick={() => setActiveModal('sleep')}
-          className="bg-[#F0EBF4] hover:bg-[#E7DFEC] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#E0D2E5] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
+          style={{ '--reveal-order': 3 } as React.CSSProperties}
+          className="reveal-child min-w-0 overflow-hidden bg-[#F0EBF4] hover:bg-[#E7DFEC] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#E0D2E5] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
         >
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[#513657]">
@@ -249,7 +254,10 @@ export function BabyQuickLogSummary() {
       </div>
 
       {/* Quick 1-Tap Action Row */}
-      <div className="bg-[#FAF4F9] rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border border-[#EFE3EE] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
+      <div
+        style={{ '--reveal-order': 4 } as React.CSSProperties}
+        className="reveal-child bg-[#FAF4F9] rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border border-[#EFE3EE] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs"
+      >
         <span className="text-[10px] sm:text-[11px] font-semibold text-[#785E7B]">Quick 1-Tap:</span>
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
@@ -359,10 +367,12 @@ export function BabyQuickLogSummary() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            deleteBabyLog(log.id);
-                            triggerToast('Log entry removed');
-                          }}
+                          onClick={() =>
+                            setPendingDeleteLog({
+                              id: log.id,
+                              label: formatLogDescription(log),
+                            })
+                          }
                           aria-label="Delete log"
                           className="p-1.5 rounded-full text-[#A888AA] hover:text-[#C93B63] hover:bg-[#FFF2F5] transition-colors cursor-pointer"
                           title="Delete log entry"
@@ -392,11 +402,28 @@ export function BabyQuickLogSummary() {
 
       {/* Toast Banner */}
       {toastMessage && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#4C3053] text-white text-xs px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <Check className="w-3.5 h-3.5 text-[#FFA6C0]" />
-          <span>{toastMessage}</span>
-        </div>
+        <ModalPortal>
+          <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-[#4C3053] text-white text-xs px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <Check className="w-3.5 h-3.5 text-[#FFA6C0] shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+        </ModalPortal>
       )}
+
+      {/* Confirm Delete Baby Log Modal */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(pendingDeleteLog)}
+        title="Delete Activity Log?"
+        itemLabel={pendingDeleteLog?.label}
+        onCancel={() => setPendingDeleteLog(null)}
+        onConfirm={() => {
+          if (pendingDeleteLog) {
+            deleteBabyLog(pendingDeleteLog.id);
+            triggerToast('Log entry removed');
+          }
+          setPendingDeleteLog(null);
+        }}
+      />
 
       {/* Quick Log Details Modal */}
       {activeModal && (

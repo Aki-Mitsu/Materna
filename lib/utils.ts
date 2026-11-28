@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { getBaseWakeWindowMins } from "./napPredictor";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -117,19 +118,8 @@ export function calculatePostpartumAge(
     pelvicFloorStage = "Core & Functional Stamina";
   }
 
-  // Age-appropriate wake window prediction in minutes
-  let recommendedWakeWindowMins = 75;
-  if (weeks < 4) {
-    recommendedWakeWindowMins = 55;
-  } else if (weeks < 8) {
-    recommendedWakeWindowMins = 75;
-  } else if (weeks < 12) {
-    recommendedWakeWindowMins = 90;
-  } else if (weeks < 16) {
-    recommendedWakeWindowMins = 105;
-  } else {
-    recommendedWakeWindowMins = 120;
-  }
+  // Age-appropriate wake window prediction in minutes (52-week pediatric scale)
+  const recommendedWakeWindowMins = getBaseWakeWindowMins(weeks, 4);
 
   return {
     weeks,

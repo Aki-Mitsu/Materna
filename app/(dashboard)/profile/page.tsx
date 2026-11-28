@@ -14,6 +14,7 @@ import {
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { calculatePostpartumAge } from '@/lib/utils';
 import { LotusIcon } from '@/components/shared/LotusIcon';
+import { ScrollReveal } from '@/components/shared/ScrollReveal';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -57,13 +58,16 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-4 sm:space-y-6">
       {/* Responsive Profile Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Column (5 cols): Header, Journey Status & Resources */}
         <div className="lg:col-span-5 space-y-4 sm:space-y-6">
           {/* Profile Header Card */}
-          <section className="bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.06)] flex items-center gap-3 sm:gap-4 relative overflow-hidden">
+          <ScrollReveal immediate>
+            <section
+              className="bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.06)] flex items-center gap-3 sm:gap-4 relative overflow-hidden"
+            >
             <div
               aria-hidden="true"
               className="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-gradient-to-tr from-[#9E4875] to-[#DF6385] text-white flex items-center justify-center font-serif text-xl sm:text-2xl font-bold shadow-md shrink-0 border-2 border-white select-none"
@@ -86,9 +90,13 @@ export default function ProfilePage() {
               )}
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Postpartum Journey Summary */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3 sm:space-y-4">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3 sm:space-y-4"
+            style={{ '--stagger-index': 1 } as React.CSSProperties}
+          >
             <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] flex items-center gap-2">
               <Baby className="w-4 h-4 sm:w-5 sm:h-5 text-[#9E4875]" />
               <span>Fourth Trimester Journey Status</span>
@@ -114,7 +122,10 @@ export default function ProfilePage() {
           </section>
 
           {/* Account Navigation / Switch User */}
-          <section className="bg-white rounded-xl sm:rounded-[28px] p-3 sm:p-4 border border-[#EFE3EE] shadow-xs flex items-center justify-between">
+          <section
+            className="stagger-item bg-white rounded-xl sm:rounded-[28px] p-3 sm:p-4 border border-[#EFE3EE] shadow-xs flex items-center justify-between"
+            style={{ '--stagger-index': 2 } as React.CSSProperties}
+          >
             <button
               type="button"
               onClick={handleRerunOnboarding}
@@ -136,7 +147,10 @@ export default function ProfilePage() {
 
         {/* Right Column (7 cols): Edit Profile Form & Data Export */}
         <div className="lg:col-span-7 space-y-4 sm:space-y-6">
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-4 sm:space-y-5">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-4 sm:space-y-5"
+            style={{ '--stagger-index': 3 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] flex items-center gap-2">
                 <User className="w-4 h-4 sm:w-5 sm:h-5 text-[#9E4875]" />
@@ -205,7 +219,10 @@ export default function ProfilePage() {
           </section>
 
           {/* Data Privacy, Export & Account Controls */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4"
+            style={{ '--stagger-index': 4 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] flex items-center gap-2">

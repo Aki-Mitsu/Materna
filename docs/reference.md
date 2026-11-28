@@ -39,7 +39,7 @@ Used in [`lib/data/babyMilestones52.ts`](file:///c:/Users/Claire%20Nicole%20Bay/
 
 ### Part 2: Recommended Wake Windows & Sleep Architecture
 
-Used in [`lib/utils.ts`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Materna/lib/utils.ts#L98-L111) (`recommendedWakeWindowMins`) and [`components/postpartum/NextNapPredictor.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Materna/components/postpartum/NextNapPredictor.tsx).
+Used in [`lib/napPredictor.ts`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Materna/lib/napPredictor.ts), [`lib/utils.ts`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Materna/lib/utils.ts), and [`components/postpartum/NextNapPredictor.tsx`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop/Materna/components/postpartum/NextNapPredictor.tsx).
 
 #### 4. The Two-Process Model of Sleep Regulation (Homeostatic Sleep Pressure)
 
@@ -76,3 +76,22 @@ Used in [`lib/utils.ts`](file:///c:/Users/Claire%20Nicole%20Bay/OneDrive/Desktop
 - **Peer-Reviewed Reference:**
   - Gunnar, M. R., & Donzella, B. (2002). _Social regulation of the cortisol levels in early human development._ **Psychoneuroendocrinology**, 27(1-2), 199–220. [https://doi.org/10.1016/S0306-4530(01)00045-2](<https://doi.org/10.1016/S0306-4530(01)00045-2>)
   - Mindell, J. A., et al. (2015). _Sleep patterns and sleep disruptions in infants (0–11 months)._ **Sleep Medicine**, 16(11), 1317–1324. [https://doi.org/10.1016/j.sleep.2015.07.020](https://doi.org/10.1016/j.sleep.2015.07.020)
+
+#### 8. Age-Specific Wake Windows & Daytime Nap Consolidation (0–12 Months)
+
+- **Clinical Consensus & Pediatric Sleep Ranges:**
+  - While the **American Academy of Sleep Medicine (AASM)** / **AAP** and **National Sleep Foundation (NSF)** define official targets by 24-hour sleep totals (**14–17 hours** for newborns 0–3 months; **12–16 hours** for infants 4–11 months), pediatric sleep specialists operationalize daytime pacing through age-appropriate wake windows:
+    - **0 – 3 weeks (Newborn):** `30 – 60 min` wake window · `4 – 6+` naps/day
+    - **4 – 7 weeks (1 – 2 months):** `45 – 75 min` wake window · `4 – 5` naps/day
+    - **8 – 11 weeks (2 – 3 months):** `60 – 90 min` wake window · `4` naps/day
+    - **12 – 15 weeks (3 – 4 months):** `75 – 120 min` wake window · `3 – 4` naps/day
+    - **16 – 23 weeks (4 – 5.5 months):** `120 – 150 min` (`2 – 2.5h`) wake window · `3` naps/day
+    - **24 – 35 weeks (5.5 – 8 months):** `150 – 195 min` (`2.5 – 3.25h`) wake window · `2 – 3` naps/day
+    - **36 – 52 weeks (8.5 – 12 months):** `180 – 240 min` (`3 – 4h`) wake window · `2` naps/day
+- **Diurnal & Recovery Rules Used in Adaptive Prediction:**
+  - **First vs. Last Window Rule:** The first morning wake window is typically the shortest (~85% of baseline) as residual sleep inertia clears, while the final pre-bedtime window is the longest (~115% of baseline) to build sufficient homeostatic sleep pressure.
+  - **Short-Nap Recovery:** When a preceding daytime nap lasts `< 35 minutes` (incomplete 1-cycle catnap), homeostatic sleep pressure is only partially cleared, so the subsequent wake window is shortened by ~15% to prevent overtiredness.
+- **Primary Sources:**
+  - **AASM / AAP Consensus Statement:** Paruthi, S., et al. (2016). _Recommended Amount of Sleep for Pediatric Populations: A Consensus Statement of the American Academy of Sleep Medicine._ **Journal of Clinical Sleep Medicine**, 12(6), 785–786. [https://jcsm.aasm.org/doi/10.5664/jcsm.5866](https://jcsm.aasm.org/doi/10.5664/jcsm.5866)
+  - **National Sleep Foundation — Baby Sleep & Wake Windows:** [https://www.thensf.org/](https://www.thensf.org/)
+  - **Pediatric Sleep Consolidation Reference (Galland et al., 2012):** Galland, B. C., et al. _Normal sleep patterns in infants and children: A systematic review of observational studies._ **Sleep Medicine Reviews**, 16(3), 213–222. [https://doi.org/10.1016/j.smrv.2011.06.001](https://doi.org/10.1016/j.smrv.2011.06.001)

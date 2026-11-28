@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { formatDuration } from '@/lib/utils';
+import { calculatePostpartumAge, formatDuration } from '@/lib/utils';
 import { BABY_52_WEEKS } from '@/lib/data/babyMilestones52';
 import {
   evaluateInputGuardrails,
@@ -27,16 +27,30 @@ const MAX_MESSAGE_CHARS = 2000;
 const RATE_LIMIT_PER_MINUTE = 20;
 
 const rateBuckets = new Map<string, number[]>();
+const MAX_RATE_BUCKETS = 500;
 
-function isRateLimited(key: string): boolean {
+function isRateLimited(userId: string): boolean {
   const now = Date.now();
-  const recent = (rateBuckets.get(key) || []).filter((t) => now - t < 60_000);
+
+  // Periodic cleanup to prevent unbounded memory growth
+  if (rateBuckets.size > MAX_RATE_BUCKETS) {
+    for (const [k, timestamps] of rateBuckets.entries()) {
+      const active = timestamps.filter((t) => now - t < 60_000);
+      if (active.length === 0) {
+        rateBuckets.delete(k);
+      } else {
+        rateBuckets.set(k, active);
+      }
+    }
+  }
+
+  const recent = (rateBuckets.get(userId) || []).filter((t) => now - t < 60_000);
   if (recent.length >= RATE_LIMIT_PER_MINUTE) {
-    rateBuckets.set(key, recent);
+    rateBuckets.set(userId, recent);
     return true;
   }
   recent.push(now);
-  rateBuckets.set(key, recent);
+  rateBuckets.set(userId, recent);
   return false;
 }
 
@@ -188,10 +202,11 @@ async function tryGenerateWithGemini(
     const endpoints = isVertexExpressKey
       ? [
           {
-            url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(
-              apiKey
-            )}`,
-            headers: { 'Content-Type': 'application/json' } as Record<string, string>,
+            url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            } as Record<string, string>,
           },
           {
             url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -250,41 +265,51 @@ async function tryGenerateWithGemini(
 
 export async function POST(req: Request) {
   try {
-    // 1. Identify user for rate-limiting (works both signed-in and in local/demo sessions)
-    let rateKey = req.headers.get('x-forwarded-for') || 'local-session';
-    try {
-      const supabase = await createServerSupabaseClient();
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user?.id) {
-          rateKey = user.id;
-        }
-      }
-    } catch {
-      // Proceed with IP/session rate key if auth lookup is unavailable
+    // 1. Require authenticated Supabase session
+    const supabase = await createServerSupabaseClient();
+    if (!supabase) {
+      return NextResponse.json({ error: 'Backend not configured' }, { status: 503 });
     }
 
-    if (isRateLimited(rateKey)) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // 2. Enforce per-user rate limit keyed strictly on verified user.id
+    if (isRateLimited(user.id)) {
       return NextResponse.json(
         { error: 'Too many messages. Please wait a moment and try again.' },
         { status: 429 }
       );
     }
 
-    // 2. Validate input
+    // 3. Validate input
     const body = await req.json().catch(() => null);
     const messages = parseMessages(body?.messages);
     if (messages.length === 0) {
       return NextResponse.json({ error: 'No message provided' }, { status: 400 });
     }
+
+    // 4. Fetch trusted profile context from Supabase instead of trusting client-supplied profile strings
+    const db = supabase as any;
+    const { data: profileRow } = await db
+      .from('profiles')
+      .select('full_name, baby_name, baby_birth_date')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    const serverAge = calculatePostpartumAge(profileRow?.baby_birth_date, new Date());
     const rawCtx = body?.context && typeof body.context === 'object' ? body.context : {};
     const ctx: UserContext = {
-      motherName: cleanName(rawCtx.motherName, 'Mama'),
-      babyName: cleanName(rawCtx.babyName, 'Baby'),
-      weeksPostpartum: Math.round(clampNumber(rawCtx.weeksPostpartum, 1, 104, 1)),
-      wakeWindowMins: Math.round(clampNumber(rawCtx.wakeWindowMins, 15, 300, 75)),
+      motherName: cleanName(profileRow?.full_name, 'Mama'),
+      babyName: cleanName(profileRow?.baby_name, 'Baby'),
+      weeksPostpartum: Math.round(clampNumber(serverAge.weeks, 1, 104, 1)),
+      wakeWindowMins: Math.round(
+        clampNumber(rawCtx.wakeWindowMins ?? serverAge.recommendedWakeWindowMins, 15, 300, serverAge.recommendedWakeWindowMins)
+      ),
       feedsToday: Math.round(clampNumber(rawCtx.feedsToday, 0, 60, 0)),
       diapersToday: Math.round(clampNumber(rawCtx.diapersToday, 0, 60, 0)),
       sleepHoursToday: clampNumber(rawCtx.sleepHoursToday, 0, 24, 0),
@@ -336,7 +361,7 @@ export async function POST(req: Request) {
       safety: 'none',
     });
   } catch (error) {
-    console.error('AI route error', error);
+    console.error('AI route error:', error instanceof Error ? error.message : 'Unexpected error');
     return NextResponse.json({
       role: 'assistant',
       content:

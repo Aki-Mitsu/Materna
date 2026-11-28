@@ -1,12 +1,26 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, TrendingUp, BookOpen, Trash2, Edit3, ChevronRight, X } from 'lucide-react';
+import {
+  Check,
+  TrendingUp,
+  BookOpen,
+  Trash2,
+  Edit3,
+  ChevronRight,
+  X,
+  CloudRain,
+  Feather,
+  Waves,
+  Sprout,
+  Sparkles,
+} from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { calculateWeeklyMoodMomentum } from '@/lib/utils';
 import { LotusIcon } from '../shared/LotusIcon';
 import type { MaternalMoodLog } from '@/types/database';
 import { ModalPortal } from '@/components/shared/ModalPortal';
+import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 
 interface MoodOption {
   score: number;
@@ -26,6 +40,13 @@ export function MaternalMoodReflection() {
   ]);
   const [noteText, setNoteText] = useState('');
   const [isSaved, setIsSaved] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pendingDeleteMood, setPendingDeleteMood] = useState<{ id: string; label: string } | null>(null);
+
+  const triggerToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
 
   // Pop-up Mood History Dialog & inline edit states
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -56,6 +77,7 @@ export function MaternalMoodReflection() {
       notes: editNote.trim() || undefined,
     });
     setEditingMoodId(null);
+    triggerToast('Mood reflection updated');
   };
 
   const moodOptions: MoodOption[] = [
@@ -119,9 +141,11 @@ export function MaternalMoodReflection() {
   };
 
   const handleSaveReflection = async () => {
+    const savedOption = moodOptions.find((m) => m.score === selectedScore) || moodOptions[3];
     await addMoodLog(selectedScore, selectedTags, noteText.trim() || undefined);
     setNoteText('');
     setIsSaved(true);
+    triggerToast(`Mood check-in saved (${savedOption.label})`);
     setTimeout(() => setIsSaved(false), 3000);
   };
 
@@ -153,8 +177,8 @@ export function MaternalMoodReflection() {
       {/* 1. Glowing 3D Heart Card */}
       <section className="hover-lift bg-gradient-to-br from-[#FFEAE0] via-[#FCE4EF] to-[#EDE3F7] rounded-2xl sm:rounded-[32px] p-4 sm:p-6 text-center border border-[#EFE1ED] shadow-[0_8px_30px_rgba(150,90,130,0.06)] relative overflow-hidden">
         {/* Soft watermark text */}
-        <div className="absolute top-2 left-0 right-0 font-serif text-3xl sm:text-5xl font-bold text-[#8C5D8B]/8 pointer-events-none tracking-widest uppercase">
-          Mindfulness
+        <div className="absolute top-2 left-0 right-0 font-serif text-2xl sm:text-4xl font-bold text-[#8C5D8B]/8 pointer-events-none tracking-widest uppercase">
+          State of Mind
         </div>
 
         {/* 3D Glowing Heart with Liquid Wave */}
@@ -232,7 +256,7 @@ export function MaternalMoodReflection() {
         </div>
 
         {/* Circular Segmented Donut Chart */}
-        <div className="flex items-center justify-center gap-6 py-2">
+        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-2">
           {/* Donut SVG */}
           <div className="relative w-32 h-32 flex items-center justify-center">
             <svg className="w-32 h-32 -rotate-90 transform" viewBox="0 0 100 100">
@@ -310,12 +334,12 @@ export function MaternalMoodReflection() {
 
         {/* 5-Point Expressive Scale Check-In */}
         <div className="space-y-2.5 sm:space-y-3 pt-2 border-t border-[#F1E6F0]">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1">
             <span className="text-[11px] sm:text-xs font-bold text-[#553C56]">Log today&apos;s emotional state:</span>
             <span className="text-[11px] sm:text-xs font-bold text-[#9E4875]">{currentOption.descriptor}</span>
           </div>
 
-          <div className="flex items-center justify-between gap-1 sm:gap-1.5 bg-[#F9F4F9] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border border-[#EDE0EC]">
+          <div className="grid grid-cols-5 gap-1 sm:gap-1.5 bg-[#F9F4F9] p-1 sm:p-2 rounded-xl sm:rounded-2xl border border-[#EDE0EC] overflow-hidden">
             {moodOptions.map((option) => {
               const isSelected = selectedScore === option.score;
               return (
@@ -323,20 +347,20 @@ export function MaternalMoodReflection() {
                   key={option.score}
                   type="button"
                   onClick={() => setSelectedScore(option.score)}
-                  className={`flex-1 flex flex-col items-center py-2 sm:py-2.5 px-0.5 sm:px-1 rounded-lg sm:rounded-xl transition-all cursor-pointer ${
+                  className={`min-w-0 flex flex-col items-center py-2 sm:py-2.5 px-0.5 sm:px-1 rounded-lg sm:rounded-xl transition-all cursor-pointer ${
                     isSelected
-                      ? `${option.colorBg} ${option.colorText} shadow-md scale-105 font-bold`
+                      ? `${option.colorBg} ${option.colorText} shadow-md sm:scale-105 font-bold`
                       : 'hover:bg-white text-[#836985]'
                   }`}
                 >
-                  <span className="text-sm sm:text-base select-none">
-                    {option.score === 1 && '🥀'}
-                    {option.score === 2 && '🌸'}
-                    {option.score === 3 && '🌊'}
-                    {option.score === 4 && '🪷'}
-                    {option.score === 5 && '✨'}
+                  <span className="flex items-center justify-center h-5 select-none">
+                    {option.score === 1 && <CloudRain className="w-4 h-4 sm:w-4.5 sm:h-4.5" />}
+                    {option.score === 2 && <Feather className="w-4 h-4 sm:w-4.5 sm:h-4.5" />}
+                    {option.score === 3 && <Waves className="w-4 h-4 sm:w-4.5 sm:h-4.5" />}
+                    {option.score === 4 && <Sprout className="w-4 h-4 sm:w-4.5 sm:h-4.5" />}
+                    {option.score === 5 && <Sparkles className="w-4 h-4 sm:w-4.5 sm:h-4.5" />}
                   </span>
-                  <span className="text-[9px] sm:text-[10px] mt-0.5 sm:mt-1 leading-tight">{option.label}</span>
+                  <span className="text-[9px] sm:text-[10px] mt-0.5 sm:mt-1 leading-tight truncate max-w-full">{option.label}</span>
                 </button>
               );
             })}
@@ -557,7 +581,12 @@ export function MaternalMoodReflection() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => deleteMoodLog(item.id)}
+                                  onClick={() =>
+                                    setPendingDeleteMood({
+                                      id: item.id,
+                                      label: `${opt?.label || 'Mood'} (${item.logged_date})`,
+                                    })
+                                  }
                                   aria-label="Delete reflection"
                                   className="p-1.5 rounded-full text-[#A888AA] hover:text-[#C93B63] hover:bg-[#FFF2F5] transition-colors cursor-pointer"
                                 >
@@ -593,6 +622,31 @@ export function MaternalMoodReflection() {
         </ModalPortal>
       )}
       </section>
+
+      {/* Toast Confirmation Banner */}
+      {toastMessage && (
+        <ModalPortal>
+          <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] bg-[#4C3053] text-white text-xs px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <Check className="w-3.5 h-3.5 text-[#FFA6C0] shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* Confirm Delete Mood Reflection Modal */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(pendingDeleteMood)}
+        title="Delete Mood Reflection?"
+        itemLabel={pendingDeleteMood?.label}
+        onCancel={() => setPendingDeleteMood(null)}
+        onConfirm={() => {
+          if (pendingDeleteMood) {
+            deleteMoodLog(pendingDeleteMood.id);
+            triggerToast('Mood reflection deleted');
+          }
+          setPendingDeleteMood(null);
+        }}
+      />
     </div>
   );
 }

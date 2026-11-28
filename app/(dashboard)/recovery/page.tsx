@@ -17,6 +17,8 @@ import {
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { calculatePostpartumAge } from '@/lib/utils';
 import { LotusIcon } from '@/components/shared/LotusIcon';
+import { ScrollReveal } from '@/components/shared/ScrollReveal';
+import { ModalPortal } from '@/components/shared/ModalPortal';
 import { getMaternalRecoveryPhase, MATERNAL_RECOVERY_PHASES } from '@/lib/data/maternalRecovery52';
 
 export default function RecoveryPage() {
@@ -51,9 +53,12 @@ export default function RecoveryPage() {
   }, [currentPhase.stageNumber]);
 
   return (
-    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-4 sm:space-y-6">
       {/* Recovery Hub Header */}
-      <section className="bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.06)] space-y-3.5 sm:space-y-4">
+      <ScrollReveal immediate>
+        <section
+          className="bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.06)] space-y-3.5 sm:space-y-4"
+        >
         <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap">
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold text-[#8F7292] uppercase tracking-wider">
@@ -143,12 +148,16 @@ export default function RecoveryPage() {
           </button>
         </div>
       </section>
+      </ScrollReveal>
 
       {/* Tab 1: Physical Recovery & Pelvic Floor */}
       {activeTab === 'physical' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
           {/* Recovery Checkpoints */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4"
+            style={{ '--stagger-index': 1 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#9E4875]" />
@@ -182,7 +191,10 @@ export default function RecoveryPage() {
           </section>
 
           {/* Gentle Postpartum Exercises */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4"
+            style={{ '--stagger-index': 2 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] flex items-center gap-2">
@@ -241,7 +253,10 @@ export default function RecoveryPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
           {/* Left: Hydration & AI Prompt */}
           <div className="space-y-4 sm:space-y-6">
-            <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
+            <section
+              className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4"
+              style={{ '--stagger-index': 3 } as React.CSSProperties}
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 sm:gap-2.5">
                   <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#F5EAF4] text-[#9E4875] flex items-center justify-center shadow-2xs">
@@ -294,61 +309,68 @@ export default function RecoveryPage() {
               )}
 
               {showRecoveryHistory && (
-                <div
-                  onClick={() => setShowRecoveryHistory(false)}
-                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4"
-                >
+                <ModalPortal>
                   <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="bg-white rounded-2xl sm:rounded-[32px] max-w-md w-full p-4 sm:p-6 border border-[#ECE0EC] shadow-2xl space-y-3.5 sm:space-y-4 animate-in zoom-in-95 duration-150"
+                    onClick={() => setShowRecoveryHistory(false)}
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4"
                   >
-                    <div className="flex items-center justify-between pb-2.5 border-b border-[#F2E8F1]">
-                      <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#9E4875]">
-                          MATERNAL RECOVERY LOGS
-                        </div>
-                        <h3 className="font-serif font-bold text-lg text-[#2A162B]">
-                          Recovery &amp; Hydration History
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowRecoveryHistory(false)}
-                        aria-label="Close recovery history dialog"
-                        className="w-8 h-8 rounded-full bg-[#FAF4F9] hover:bg-[#F3E7F2] text-[#6B466D] flex items-center justify-center cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                      {recoveryHistory.map((row) => (
-                        <div
-                          key={row.id || row.logged_date}
-                          className="flex items-center justify-between px-3 py-2.5 rounded-2xl border border-[#EFE2EE] text-xs"
-                        >
-                          <span className="font-bold text-[#2A162B]">{row.logged_date}</span>
-                          <span className="text-[#785E7B] font-semibold">
-                            {row.water_glasses} / 10 glasses • {(row.completed_exercises || []).length} exercises
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowRecoveryHistory(false)}
-                      className="w-full py-2.5 rounded-full bg-[#F5EAF3] hover:bg-[#EBDCE9] text-[#5C3E60] font-bold text-xs transition-colors cursor-pointer"
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="bg-white rounded-2xl sm:rounded-[32px] max-w-md w-full max-h-[85vh] flex flex-col p-4 sm:p-6 border border-[#ECE0EC] shadow-2xl animate-in zoom-in-95 duration-150"
                     >
-                      Done
-                    </button>
+                      <div className="flex items-center justify-between pb-3 border-b border-[#F2E8F1] shrink-0">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#9E4875]">
+                            MATERNAL RECOVERY LOGS
+                          </div>
+                          <h3 className="font-serif font-bold text-lg text-[#2A162B]">
+                            Recovery &amp; Hydration History
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowRecoveryHistory(false)}
+                          aria-label="Close recovery history dialog"
+                          className="w-8 h-8 rounded-full bg-[#FAF4F9] hover:bg-[#F3E7F2] text-[#6B466D] flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex-1 min-h-0 overflow-y-auto py-3 space-y-2 pr-1">
+                        {recoveryHistory.map((row) => (
+                          <div
+                            key={row.id || row.logged_date}
+                            className="flex items-center justify-between px-3 py-2.5 rounded-2xl border border-[#EFE2EE] text-xs"
+                          >
+                            <span className="font-bold text-[#2A162B]">{row.logged_date}</span>
+                            <span className="text-[#785E7B] font-semibold">
+                              {row.water_glasses} / 10 glasses • {(row.completed_exercises || []).length} exercises
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="pt-3 border-t border-[#F2E8F1] shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowRecoveryHistory(false)}
+                          className="w-full py-2.5 rounded-full bg-[#F5EAF3] hover:bg-[#EBDCE9] text-[#5C3E60] font-bold text-xs transition-colors cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                </ModalPortal>
               )}
             </section>
 
             {/* AI Prompt Card */}
-            <section className="plum-card rounded-2xl sm:rounded-[28px] p-4 sm:p-6 text-white flex items-center justify-between shadow-md relative overflow-hidden">
+            <section
+              className="stagger-item plum-card rounded-2xl sm:rounded-[28px] p-4 sm:p-6 text-white flex items-center justify-between shadow-md relative overflow-hidden"
+              style={{ '--stagger-index': 1 } as React.CSSProperties}
+            >
               <div className="absolute -right-6 -bottom-6 text-white/10 pointer-events-none">
                 <LotusIcon className="w-36 h-36" />
               </div>
@@ -374,7 +396,11 @@ export default function RecoveryPage() {
           {/* Right: Curated Foods (Dynamic per recovery stage) */}
           <div className="space-y-4 sm:space-y-6">
             {nutritionCategories.map((group, idx) => (
-              <section key={idx} className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
+              <section
+                key={idx}
+                className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4"
+                style={{ '--stagger-index': idx + 2 } as React.CSSProperties}
+              >
                 <h2 className={`text-[11px] sm:text-xs font-bold px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full inline-block border ${group.accent}`}>
                   {group.category}
                 </h2>

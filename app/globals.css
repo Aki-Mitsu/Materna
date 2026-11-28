@@ -92,6 +92,53 @@ body {
   animation: pageEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Sequential Container Reveal */
+@keyframes containerReveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-item {
+  animation: containerReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger-index, 0) * 60ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-item {
+    opacity: 1;
+    animation: none;
+  }
+  .scroll-reveal-box[data-revealed="false"] .reveal-child {
+    opacity: 1;
+    transform: none;
+  }
+  .animate-baby-head,
+  .animate-baby-limbs,
+  .animate-baby-zzz {
+    animation: none;
+  }
+}
+
+/* Inner-Element Staggered Entrance inside ScrollReveal */
+.scroll-reveal-box[data-revealed="false"] .reveal-child {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.scroll-reveal-box[data-revealed="true"] .reveal-child {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 350ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--reveal-order, 1) * 45ms);
+}
+
 /* Gentle Floating Animation */
 @keyframes gentleFloat {
   0%, 100% {
@@ -104,6 +151,107 @@ body {
 
 .animate-gentle-float {
   animation: gentleFloat 3.5s ease-in-out infinite;
+}
+
+/* Sanctuary Blooming Halo Animation */
+@keyframes sanctuaryBreathe {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+.animate-sanctuary-breathe {
+  animation: sanctuaryBreathe 3.6s ease-in-out infinite;
+}
+
+.animate-sanctuary-breathe-delayed {
+  animation: sanctuaryBreathe 3.6s ease-in-out 0.9s infinite;
+}
+
+/* Gentle Baby Head Tilt Animation */
+@keyframes babyHeadTilt {
+  0%, 100% {
+    transform: rotate(-2.4deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(2.6deg) translateY(-1.5px);
+  }
+}
+
+.animate-baby-head {
+  transform-origin: var(--pivot-x, 50%) var(--pivot-y, 52%);
+  animation: babyHeadTilt 4.2s ease-in-out infinite;
+}
+
+/* Gentle Limb Wiggle / Kicking Animation */
+@keyframes babyLimbWiggle {
+  0%, 100% {
+    transform: rotate(-3.4deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(3.4deg) translateY(-2px);
+  }
+}
+
+.animate-baby-limbs {
+  transform-origin: var(--pivot-x, 68%) var(--pivot-y, 66%);
+  animation: babyLimbWiggle 2.8s ease-in-out infinite;
+}
+
+/* Floating ZZZ Animation for Swaddled Newborn (0 month) */
+@keyframes babyZzzFloat {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(0.95);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate(5px, -8px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+.animate-baby-zzz {
+  transform-origin: 80% 21%;
+  animation: babyZzzFloat 2.6s ease-in-out infinite;
+}
+
+.baby-zzz-base-mask {
+  clip-path: polygon(0% 0%, 72.6% 0%, 72.6% 30%, 100% 30%, 100% 100%, 0% 100%);
+}
+
+.baby-zzz-only-mask {
+  clip-path: inset(12% 8% 70% 72.6%);
+}
+
+.baby-body-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse var(--body-rx, 19%) var(--body-ry, 21%) at var(--head-x, 50%) var(--head-y, 34%),
+    transparent 62%,
+    black 95%
+  );
+  mask-image: radial-gradient(
+    ellipse var(--body-rx, 19%) var(--body-ry, 21%) at var(--head-x, 50%) var(--head-y, 34%),
+    transparent 62%,
+    black 95%
+  );
+}
+
+.baby-head-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse var(--head-rx, 25%) var(--head-ry, 28%) at var(--head-x, 50%) var(--head-y, 35%),
+    black 68%,
+    transparent 96%
+  );
+  mask-image: radial-gradient(
+    ellipse var(--head-rx, 25%) var(--head-ry, 28%) at var(--head-x, 50%) var(--head-y, 35%),
+    black 68%,
+    transparent 96%
+  );
 }
 
 /* Notification Bell Gentle Ring */

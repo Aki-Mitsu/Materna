@@ -5,6 +5,7 @@ import { Sparkles, TrendingUp, Wind, Calendar, Clock } from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { MaternalMoodReflection } from '@/components/postpartum/MaternalMoodReflection';
 import { LotusIcon } from '@/components/shared/LotusIcon';
+import { ScrollReveal } from '@/components/shared/ScrollReveal';
 
 export default function MoodPage() {
   const { moodLogs } = useMaterna();
@@ -155,9 +156,12 @@ export default function MoodPage() {
   const lowestLoggedDay = [...loggedDays].sort((a, b) => (a.score ?? 3) - (b.score ?? 3))[0];
 
   return (
-    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header Banner (Hidden on mobile per user request) */}
-      <section className="hidden sm:block bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.06)] space-y-1.5 sm:space-y-2">
+      <ScrollReveal immediate>
+        <section
+          className="hidden sm:block bg-gradient-to-br from-[#FFE8DE] via-[#FCE4EF] to-white rounded-2xl sm:rounded-[32px] p-4 sm:p-8 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.06)] space-y-1.5 sm:space-y-2"
+        >
         <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs font-bold text-[#8F7292] uppercase tracking-wider">
           <LotusIcon className="w-4 h-4 text-[#9E4875]" />
           <span>MATERNAL MENTAL WELLNESS</span>
@@ -169,16 +173,22 @@ export default function MoodPage() {
           Tracking the fourth-trimester emotional landscape. Low-friction reflections designed for tired mothers, paired with gentle AI validation and serene breathing resets.
         </p>
       </section>
+      </ScrollReveal>
 
       {/* Responsive Grid for Mood Reflections */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Column (7 cols): Main Check-in & 7-Day Trajectory */}
         <div className="lg:col-span-7 space-y-4 sm:space-y-6">
           {/* Main Check-In Tracker Card */}
-          <MaternalMoodReflection />
+          <div className="stagger-item" style={{ '--stagger-index': 1 } as React.CSSProperties}>
+            <MaternalMoodReflection />
+          </div>
 
           {/* 7-Day Trend Visualizer */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3.5 sm:space-y-4"
+            style={{ '--stagger-index': 2 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] flex items-center gap-2">
@@ -269,7 +279,10 @@ export default function MoodPage() {
         {/* Right Column (5 cols): Contextual Root Causes & Breathing Reset */}
         <div className="lg:col-span-5 space-y-4 sm:space-y-6 sticky lg:top-20">
           {/* Contextual Root Causes Breakdown */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3 sm:space-y-3.5">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3 sm:space-y-3.5"
+            style={{ '--stagger-index': 3 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-serif text-base sm:text-lg font-bold text-[#2A162B] leading-tight">
                 Root Cause &amp; Contextual Tagging
@@ -343,7 +356,10 @@ export default function MoodPage() {
           </section>
 
           {/* Guided 1-Minute Reset Breathing */}
-          <section className="bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3 sm:space-y-4 text-center">
+          <section
+            className="stagger-item bg-white rounded-2xl sm:rounded-[32px] p-4 sm:p-6 border border-[#EFE3EE] shadow-[0_8px_30px_rgba(140,80,120,0.05)] space-y-3 sm:space-y-4 text-center"
+            style={{ '--stagger-index': 4 } as React.CSSProperties}
+          >
             <div className="flex items-center justify-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs font-bold text-[#7E5785] uppercase tracking-wider">
               <Wind className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#9E4875]" />
               <span>NERVOUS SYSTEM REGULATION</span>

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { LotusIcon } from '@/components/shared/LotusIcon';
+import { SanctuaryLoader } from '@/components/shared/SanctuaryLoader';
+import { calculatePostpartumAge } from '@/lib/utils';
 import {
   type UnitSystem,
   weightFromLbs,
@@ -23,19 +25,28 @@ import {
 export default function OnboardingPage() {
   const router = useRouter();
   const { profile, isInitialized, isAuthenticated } = useMaterna();
+  const [isCompleting, setIsCompleting] = useState(false);
 
   useEffect(() => {
     if (!isInitialized) return;
     if (!isAuthenticated) router.replace('/login');
-    else if (profile.onboarded) router.replace('/');
-  }, [isInitialized, isAuthenticated, profile.onboarded, router]);
+    else if (profile.onboarded && !isCompleting) router.replace('/');
+  }, [isInitialized, isAuthenticated, profile.onboarded, isCompleting, router]);
+
+  if (isCompleting) {
+    const postData = calculatePostpartumAge(profile.baby_birth_date);
+    return (
+      <SanctuaryLoader
+        mode="welcome"
+        motherName={profile.full_name || 'Mama'}
+        babyName={profile.baby_name || 'Baby'}
+        postpartumWeeks={postData.weeks}
+      />
+    );
+  }
 
   if (!isInitialized || !isAuthenticated || profile.onboarded) {
-    return (
-      <div className="min-h-screen bg-[#F8F3F7] flex items-center justify-center">
-        <LotusIcon className="w-10 h-10 text-[#9E4875] animate-pulse" />
-      </div>
-    );
+    return <SanctuaryLoader mode="initializing" />;
   }
 
   // Mounted only after the profile has loaded, so initial values come straight from the account
@@ -46,6 +57,8 @@ export default function OnboardingPage() {
       initialBirthDate={profile.baby_birth_date ? profile.baby_birth_date.split('T')[0] : ''}
       initialWeightLbs={profile.baby_weight_lbs ?? null}
       initialLengthIn={profile.baby_length_in ?? null}
+      onStartCompleting={() => setIsCompleting(true)}
+      onCancelCompleting={() => setIsCompleting(false)}
     />
   );
 }
@@ -56,12 +69,16 @@ function OnboardingForm({
   initialBirthDate,
   initialWeightLbs,
   initialLengthIn,
+  onStartCompleting,
+  onCancelCompleting,
 }: {
   initialFullName: string;
   initialBabyName: string;
   initialBirthDate: string;
   initialWeightLbs: number | null;
   initialLengthIn: number | null;
+  onStartCompleting: () => void;
+  onCancelCompleting: () => void;
 }) {
   const router = useRouter();
   const { updateProfile, addGrowthMeasurement } = useMaterna();
@@ -163,6 +180,9 @@ function OnboardingForm({
 
     setIsSubmitting(true);
     setErrorMsg(null);
+    onStartCompleting();
+
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 2750));
 
     const ok = await updateProfile({
       full_name: fullName.trim(),
@@ -173,16 +193,20 @@ function OnboardingForm({
       onboarded: true,
     });
     if (!ok) {
+      onCancelCompleting();
       setErrorMsg('We could not save your profile. Please try again.');
       setIsSubmitting(false);
       return;
     }
 
     // Seed the growth history so the WHO percentile tracker has a baseline
-    await addGrowthMeasurement({
-      weight_lbs: measurements.weightLbs,
-      length_in: measurements.lengthIn,
-    });
+    await Promise.all([
+      addGrowthMeasurement({
+        weight_lbs: measurements.weightLbs,
+        length_in: measurements.lengthIn,
+      }),
+      minDelay,
+    ]);
 
     router.replace('/');
   };
