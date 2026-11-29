@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import confetti from 'canvas-confetti';
 import {
@@ -156,37 +156,78 @@ export function HeroGreeting() {
 
   const [unitSystem, setUnitSystem] = useState<'imperial' | 'metric'>('metric');
   const [showBirthdayModal, setShowBirthdayModal] = useState(false);
+  const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const confettiInstanceRef = useRef<ReturnType<typeof confetti.create> | null>(null);
 
   const fireBirthdayConfetti = useCallback(() => {
     if (typeof window === 'undefined') return;
     try {
-      const colors = ['#9E4875', '#DF6385', '#F6B89E', '#B48ECB', '#FFD166'];
-      confetti({
-        particleCount: 70,
-        spread: 75,
-        origin: { y: 0.6 },
+      const canvas = confettiCanvasRef.current;
+      let fire: ((opts?: confetti.Options) => unknown) = confetti;
+      if (canvas) {
+        if (!confettiInstanceRef.current) {
+          confettiInstanceRef.current = confetti.create(canvas, {
+            resize: true,
+            useWorker: false,
+          });
+        }
+        fire = confettiInstanceRef.current;
+      }
+
+      const colors = ['#9E4875', '#DF6385', '#F6B89E', '#B48ECB', '#FFD166', '#FFFFFF'];
+      fire({
+        particleCount: 90,
+        spread: 85,
+        startVelocity: 45,
+        scalar: 1.05,
+        ticks: 220,
+        origin: { x: 0.5, y: 0.55 },
         colors,
       });
       setTimeout(() => {
-        confetti({
-          particleCount: 45,
+        fire({
+          particleCount: 55,
           angle: 60,
-          spread: 55,
-          origin: { x: 0.15, y: 0.65 },
+          spread: 60,
+          startVelocity: 42,
+          origin: { x: 0.1, y: 0.65 },
           colors,
         });
-        confetti({
-          particleCount: 45,
+        fire({
+          particleCount: 55,
           angle: 120,
-          spread: 55,
-          origin: { x: 0.85, y: 0.65 },
+          spread: 60,
+          startVelocity: 42,
+          origin: { x: 0.9, y: 0.65 },
           colors,
         });
-      }, 280);
+      }, 220);
+      setTimeout(() => {
+        fire({
+          particleCount: 45,
+          spread: 110,
+          startVelocity: 30,
+          gravity: 0.85,
+          origin: { x: 0.5, y: 0.2 },
+          colors,
+        });
+      }, 480);
     } catch {
       // Ignore confetti errors in non-canvas environments
     }
   }, []);
+
+  // Reset instance when modal closes and auto-fire once canvas is mounted when modal opens
+  useEffect(() => {
+    if (!showBirthdayModal) {
+      confettiInstanceRef.current = null;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      fireBirthdayConfetti();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showBirthdayModal, fireBirthdayConfetti]);
 
   useEffect(() => {
     if (!isInitialized || !isOneYearOrOlder || typeof window === 'undefined') return;
@@ -195,11 +236,10 @@ export function HeroGreeting() {
     if (!alreadyCelebrated) {
       const timer = setTimeout(() => {
         setShowBirthdayModal(true);
-        fireBirthdayConfetti();
       }, 650);
       return () => clearTimeout(timer);
     }
-  }, [isInitialized, isOneYearOrOlder, profile.baby_birth_date, fireBirthdayConfetti]);
+  }, [isInitialized, isOneYearOrOlder, profile.baby_birth_date]);
 
   const dismissBirthdayModal = () => {
     if (typeof window !== 'undefined' && profile.baby_birth_date) {
@@ -317,10 +357,7 @@ export function HeroGreeting() {
             {isOneYearOrOlder ? (
               <button
                 type="button"
-                onClick={() => {
-                  setShowBirthdayModal(true);
-                  fireBirthdayConfetti();
-                }}
+                onClick={() => setShowBirthdayModal(true)}
                 className="absolute top-0 right-1 sm:right-2 z-20 bg-gradient-to-r from-[#9E4875] to-[#DF6385] hover:opacity-95 text-white px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md flex items-center gap-1 cursor-pointer transition-opacity"
               >
                 <Cake className="w-3 h-3" />
@@ -518,6 +555,11 @@ export function HeroGreeting() {
               </div>
             </div>
           </div>
+          <canvas
+            ref={confettiCanvasRef}
+            aria-hidden="true"
+            className="fixed inset-0 w-full h-full pointer-events-none z-[100]"
+          />
         </ModalPortal>
       )}
     </section>

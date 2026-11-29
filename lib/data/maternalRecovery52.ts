@@ -15,6 +15,7 @@ export interface RecoveryExercise {
 export interface FoodItem {
   name: string;
   note: string;
+  source?: string;
 }
 
 export interface NutritionGroup {
@@ -436,4 +437,389 @@ export function getMaternalRecoveryPhase(weeksPostpartum: number): MaternalRecov
   if (wk <= 7) return MATERNAL_RECOVERY_PHASES[1];
   if (wk <= 16) return MATERNAL_RECOVERY_PHASES[2];
   return MATERNAL_RECOVERY_PHASES[3];
+}
+
+export interface DailyNutritionPlan {
+  dayName: string;
+  stageLabel: string;
+  categories: NutritionGroup[];
+}
+
+const DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+interface StageFoodPool {
+  stageLabel: string;
+  mealCategory: string;
+  snackCategory: string;
+  meals: FoodItem[];
+  snacks: FoodItem[];
+}
+
+const STAGE_NUTRITION_POOLS: Record<1 | 2 | 3 | 4, StageFoodPool> = {
+  // Stage 1 (Weeks 1–3): Acute Healing — warm, soft, iron + vitamin C, wound-healing protein, gentle fiber
+  1: {
+    stageLabel: 'Stage 1 · Warm Healing & Gentle Digestion',
+    mealCategory: 'Warm Healing Meals (Iron, Protein & Wound Repair)',
+    snackCategory: 'Soft, Gentle Digestion & Bedside Snacks',
+    meals: [
+      {
+        name: 'Simple Chicken & Ginger Soup with Rice',
+        note: 'Warm fluids and lean protein support perineal or C-section tissue repair without taxing digestion.',
+        source: 'WHO',
+      },
+      {
+        name: 'Warm Lentil & Tomato Soup',
+        note: 'Plant iron paired with tomato vitamin C helps rebuild post-delivery blood stores while easing constipation.',
+        source: 'WHO / ACOG',
+      },
+      {
+        name: 'Soft-Scrambled Eggs on Whole-Wheat Toast',
+        note: 'Gentle, high-protein meal supplying ~290 mg choline and B12 for early postpartum recovery.',
+        source: 'NIH / CDC',
+      },
+      {
+        name: 'Beef & Carrot Vegetable Stew',
+        note: 'Bioavailable heme iron and zinc support blood replenishment and immune wound healing.',
+        source: 'WHO',
+      },
+      {
+        name: 'Warm Tofu & Spinach Miso Soup',
+        note: 'Light, hydrating bowl with plant protein, calcium, and iron that is easy to digest in early weeks.',
+        source: 'ACOG / NIH',
+      },
+      {
+        name: 'Steamed Fish (Tilapia or Cod) with Soft Rice',
+        note: 'Low-mercury fish provides gentle protein and iodine (290 mcg/day lactation target).',
+        source: 'FDA / NIH',
+      },
+      {
+        name: 'Turkey & Soft Vegetable Noodle Soup',
+        note: 'Hydrating broth, lean protein, and B vitamins for soothing acute-phase recovery.',
+        source: 'WHO',
+      },
+    ],
+    snacks: [
+      {
+        name: 'Warm Oatmeal with Mashed Banana',
+        note: 'Soluble fiber and potassium prevent painful postpartum constipation and support steady energy.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Stewed Prunes or Dried Apricots with Yogurt',
+        note: 'Clinician-recommended natural fiber plus calcium and probiotics for gentle bowel regularity.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Warm Milk or Fortified Soy Milk',
+        note: 'Easy bedside cup delivering hydration, calcium (1,000 mg/day target), and vitamin D.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Cottage Cheese with Soft Peaches',
+        note: 'No-cook protein and calcium snack that is gentle on the stomach.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Ripe Papaya or Orange Slices',
+        note: 'Vitamin C boosts iron absorption and supports collagen synthesis for healing tissues.',
+        source: 'WHO',
+      },
+      {
+        name: 'Whole-Grain Toast with Peanut Butter',
+        note: 'Quick bedside calories, fiber, and healthy fats during round-the-clock newborn care.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Plain Yogurt with Soft Berries',
+        note: 'Probiotics, calcium, and vitamin C to support gut recovery and immunity.',
+        source: 'CDC / ACOG',
+      },
+    ],
+  },
+
+  // Stage 2 (Weeks 4–7): Milk Supply & Energy — extra 330–400 kcal, choline, iodine, one-handed nursing foods
+  2: {
+    stageLabel: 'Stage 2 · Lactation Energy & One-Handed Fuel',
+    mealCategory: 'Milk-Supporting Meals (Choline, Iodine & Iron)',
+    snackCategory: '5-Minute One-Handed Nursing Snacks',
+    meals: [
+      {
+        name: 'Baked Salmon & Steamed Rice',
+        note: 'Low-mercury oily fish (2–3x/week) enriches breast milk with omega-3 DHA and vitamin D.',
+        source: 'ACOG / FDA',
+      },
+      {
+        name: 'Chicken & Spinach Rice Bowl',
+        note: 'Lean protein and iron-rich greens sustain stamina during frequent 4–7 week cluster feeds.',
+        source: 'WHO',
+      },
+      {
+        name: 'Hard-Boiled Eggs & Avocado Toast',
+        note: 'Choline (550 mg/day lactation goal) plus healthy fats for infant brain development.',
+        source: 'CDC / NIH',
+      },
+      {
+        name: 'Grilled Chicken Wrap with Leafy Greens',
+        note: 'Portable one-handed meal delivering protein, folate, and iron while holding baby.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Black Bean & Cheese Quesadilla',
+        note: 'Ready in 5 minutes with iron, folate, fiber, and calcium for bone protection.',
+        source: 'WHO / CDC',
+      },
+      {
+        name: 'Spinach & Cheese Omelet',
+        note: 'One-pan combination of choline, calcium, vitamin B12, and iodine.',
+        source: 'NIH / ACOG',
+      },
+      {
+        name: 'Light Tuna on Whole-Grain Crackers',
+        note: 'Zero-cook, low-mercury seafood rich in DHA, iodine, and lean protein.',
+        source: 'FDA / ACOG',
+      },
+    ],
+    snacks: [
+      {
+        name: 'Oatmeal with Banana & Peanut Butter',
+        note: 'Whole grains and healthy fats help meet the extra 330–400 kcal/day needed during lactation.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Banana & Peanut Butter Smoothie',
+        note: 'One-handed hydration, potassium, and steady energy during long nursing sessions.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Overnight Oats with Milk & Berries',
+        note: 'Prep-ahead jar combining dairy iodine, calcium, and whole-grain fiber.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Drinkable Yogurt or Kefir',
+        note: 'Effortless calcium, iodine, and probiotics you can sip with one hand.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Apple Slices & Cheddar Cheese',
+        note: 'Fast combination of vitamin C, protein, and calcium.',
+        source: 'CDC',
+      },
+      {
+        name: 'Handful of Walnuts & Dried Apricots',
+        note: 'Plant omega-3 ALA and iron to fight afternoon sleep-deprivation fatigue.',
+        source: 'NIH',
+      },
+      {
+        name: 'Trail Mix (Nuts, Seeds & Raisins)',
+        note: 'Keep beside your feeding chair for quick iron, zinc, and healthy fats.',
+        source: 'NIH',
+      },
+    ],
+  },
+
+  // Stage 3 (Weeks 8–16): Core Rebuild, Mood & Bone Density — DHA, B12, calcium + vitamin D, protein
+  3: {
+    stageLabel: 'Stage 3 · Mood Support, DHA & Muscle Rebuild',
+    mealCategory: 'Brain, Mood & Muscle Meals (DHA, B12 & Protein)',
+    snackCategory: 'Calcium & Steady-Energy Snacks',
+    meals: [
+      {
+        name: 'Baked Salmon or Trout with Sweet Potato',
+        note: 'Omega-3 DHA supports maternal mood balance and infant vision alongside vitamin A.',
+        source: 'ACOG / FDA',
+      },
+      {
+        name: 'Scrambled Eggs with Bell Peppers & Toast',
+        note: 'Choline and B12 combat brain fog while vitamin C boosts iron uptake.',
+        source: 'NIH / WHO',
+      },
+      {
+        name: 'Tofu & Broccoli Stir-Fry with Rice',
+        note: 'Calcium-set tofu and broccoli protect bone density and supply plant protein for core rehab.',
+        source: 'ACOG / NIH',
+      },
+      {
+        name: 'Turkey & Avocado Whole-Grain Sandwich',
+        note: 'Lean B12-rich protein and monounsaturated fats for sustained daytime energy.',
+        source: 'CDC',
+      },
+      {
+        name: 'Sardines or Light Tuna Salad on Toast',
+        note: 'Low-mercury fish packed with vitamin D, calcium, and DHA in minutes.',
+        source: 'FDA / ACOG',
+      },
+      {
+        name: 'Lean Beef Stir-Fry with Tomatoes',
+        note: 'Heme iron paired with tomato vitamin C helps restore ferritin levels and energy.',
+        source: 'WHO',
+      },
+      {
+        name: 'Whole-Wheat Pasta with Marinara & Ricotta',
+        note: 'Simple comfort meal combining calcium, protein, and complex carbohydrates.',
+        source: 'ACOG',
+      },
+    ],
+    snacks: [
+      {
+        name: 'Greek Yogurt with Blueberries',
+        note: 'High-protein dairy supporting the 1,000 mg/day calcium goal and muscle recovery.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Plain Yogurt with Chia Seeds & Fruit',
+        note: 'Delivers calcium, plant omega-3s, and fiber for steady blood sugar.',
+        source: 'NIH',
+      },
+      {
+        name: 'Steamed Edamame with Sea Salt',
+        note: 'Complete plant protein, iron, and folate in minutes.',
+        source: 'NIH',
+      },
+      {
+        name: 'Hummus with Carrot Sticks & Pita',
+        note: 'Zero-cook snack rich in folate, plant iron, and vitamin A.',
+        source: 'NIH',
+      },
+      {
+        name: 'Whole-Grain Toast with Almond Butter',
+        note: 'Magnesium and vitamin E support muscle recovery and steady afternoon energy.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Cheese Cubes & Grapes',
+        note: 'Quick calcium and refreshing hydration between outings or naps.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Mixed Berries & Pumpkin Seeds',
+        note: 'Zinc and vitamin C support immune resilience and tissue repair.',
+        source: 'WHO / NIH',
+      },
+    ],
+  },
+
+  // Stage 4 (Weeks 17–52+): Long-Term Replenishment & Stamina — iron, zinc, calcium, family-friendly meals
+  4: {
+    stageLabel: 'Stage 4 · Nutrient Replenishment & Daily Stamina',
+    mealCategory: 'Replenishing Family Meals (Iron, Zinc & Calcium)',
+    snackCategory: 'Quick Stamina & Bone-Health Snacks',
+    meals: [
+      {
+        name: 'Baked Salmon with Roasted Carrots & Rice',
+        note: 'Replenishes omega-3 DHA, vitamin D, and vitamin A—easy to share as baby starts solids.',
+        source: 'ACOG / FDA',
+      },
+      {
+        name: 'Simple Chickpea or Red Bean Stew',
+        note: 'Fiber-rich legumes restore iron and folate reserves drained across months of caregiving.',
+        source: 'WHO',
+      },
+      {
+        name: 'Soft-Boiled Eggs with Rice & Steamed Greens',
+        note: 'Choline, iron, and protein in a 10-minute bowl that supports lasting energy.',
+        source: 'NIH / WHO',
+      },
+      {
+        name: 'Chicken & Vegetable Rice Bowl',
+        note: 'Balanced lean protein, zinc, and complex carbs for active mobility days.',
+        source: 'WHO',
+      },
+      {
+        name: 'Pan-Seared Cod or Tilapia with Sweet Potato',
+        note: 'Low-mercury fish for iodine and B12 paired with vitamin A-rich sweet potato.',
+        source: 'FDA / NIH',
+      },
+      {
+        name: 'Black Bean, Spinach & Cheese Quesadilla',
+        note: 'Fast iron, folate, and calcium meal when you only have 5 minutes to cook.',
+        source: 'WHO / CDC',
+      },
+      {
+        name: 'Lean Beef & Tomato Skillet with Rice',
+        note: 'Heme iron with vitamin C maximizes absorption to prevent late-postpartum iron deficiency.',
+        source: 'WHO',
+      },
+    ],
+    snacks: [
+      {
+        name: 'Greek Yogurt Parfait with Granola',
+        note: 'Calcium and protein protect long-term bone mineral density through extended lactation.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Warm Oatmeal with Cinnamon & Walnuts',
+        note: 'Whole grains and omega-3s keep energy steady while chasing a crawling baby.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Orange Slices & Handful of Almonds',
+        note: 'Vitamin C, magnesium, and vitamin E for anti-fatigue support.',
+        source: 'WHO',
+      },
+      {
+        name: 'Boiled Sweet Potato with a Dab of Butter',
+        note: 'Beta-carotene (vitamin A) and gentle carbohydrates—great to share with baby too.',
+        source: 'NIH',
+      },
+      {
+        name: 'Cottage Cheese with Sliced Fruit',
+        note: 'High-protein, calcium-rich snack with zero prep time.',
+        source: 'ACOG',
+      },
+      {
+        name: 'Sliced Mango or Papaya with Lime',
+        note: 'Hydrating fruit packed with vitamin C and vitamin A for immune stamina.',
+        source: 'WHO',
+      },
+      {
+        name: 'Apple Slices with Peanut Butter',
+        note: 'Simple fiber and healthy fats for quick afternoon fuel.',
+        source: 'CDC / ACOG',
+      },
+    ],
+  },
+};
+
+/**
+ * Returns today's simple, clinician-aligned postpartum food recommendations
+ * tailored to BOTH the mother's current postpartum stage (1–4) AND the day of the week (0–6).
+ */
+export function getDailyPostpartumNutrition(
+  dayOfWeek: number,
+  stageNumber: 1 | 2 | 3 | 4 = 1
+): DailyNutritionPlan {
+  const safeDay = ((dayOfWeek % 7) + 7) % 7;
+  const pool = STAGE_NUTRITION_POOLS[stageNumber] || STAGE_NUTRITION_POOLS[1];
+
+  const pickThree = (items: FoodItem[], offset: number): FoodItem[] => [
+    items[offset % items.length],
+    items[(offset + 2) % items.length],
+    items[(offset + 4) % items.length],
+  ];
+
+  return {
+    dayName: DAY_NAMES[safeDay],
+    stageLabel: pool.stageLabel,
+    categories: [
+      {
+        category: pool.mealCategory,
+        accent: 'bg-[#F9EFF6] border-[#ECDDEC] text-[#9E4875]',
+        foods: pickThree(pool.meals, safeDay),
+      },
+      {
+        category: pool.snackCategory,
+        accent: 'bg-[#FFF4EE] border-[#FBE0D4] text-[#9A4220]',
+        foods: pickThree(pool.snacks, safeDay),
+      },
+    ],
+  };
 }

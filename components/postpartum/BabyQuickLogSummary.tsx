@@ -9,7 +9,7 @@ import { ModalPortal } from '@/components/shared/ModalPortal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 
 export function BabyQuickLogSummary() {
-  const { profile, babyLogs, addBabyLog, updateBabyLog, deleteBabyLog } = useMaterna();
+  const { profile, babyLogs, babySleepingSince, addBabyLog, updateBabyLog, deleteBabyLog } = useMaterna();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<'feed' | 'diaper' | 'sleep' | null>(null);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
@@ -25,20 +25,24 @@ export function BabyQuickLogSummary() {
   const [sleepDuration, setSleepDuration] = useState<number>(90);
 
   const babyName = profile.baby_name || 'Baby';
-  const [todayString, setTodayString] = useState<string>('');
+  const [localTodayKey, setLocalTodayKey] = useState<string>('');
+
+  const toLocalDateKey = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
   useEffect(() => {
-    setNowMs(Date.now());
-    setTodayString(new Date().toISOString().split('T')[0]);
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-      setTodayString(new Date().toISOString().split('T')[0]);
-    }, 30000);
+    const syncClock = () => {
+      const now = new Date();
+      setNowMs(now.getTime());
+      setLocalTodayKey(toLocalDateKey(now));
+    };
+    syncClock();
+    const interval = setInterval(syncClock, 15000);
     return () => clearInterval(interval);
   }, []);
 
-  const todayLogs = todayString
-    ? babyLogs.filter((log) => log.timestamp.startsWith(todayString))
+  const todayLogs = localTodayKey
+    ? babyLogs.filter((log) => toLocalDateKey(new Date(log.timestamp)) === localTodayKey)
     : babyLogs;
 
   const feedsCount = todayLogs.filter((l) => l.log_type === 'feed').length;
@@ -46,6 +50,14 @@ export function BabyQuickLogSummary() {
   const sleepMinsToday = todayLogs
     .filter((l) => l.log_type === 'sleep')
     .reduce((acc, curr) => acc + (curr.details.duration_mins || 0), 0);
+
+  // Live active nap from NextNapPredictor (auto-syncs with Sleep Quick-Log)
+  const rawActiveSleepMins =
+    babySleepingSince && nowMs !== undefined
+      ? Math.max(0, Math.round((nowMs - new Date(babySleepingSince).getTime()) / 60000))
+      : 0;
+  const isActivelySleeping = Boolean(babySleepingSince) && rawActiveSleepMins < 300;
+  const displaySleepMinsToday = sleepMinsToday + (isActivelySleeping ? rawActiveSleepMins : 0);
 
   // Most recent logs overall
   const lastFeed = babyLogs.find((l) => l.log_type === 'feed');
@@ -224,12 +236,19 @@ export function BabyQuickLogSummary() {
         <div
           onClick={() => setActiveModal('sleep')}
           style={{ '--reveal-order': 3 } as React.CSSProperties}
-          className="reveal-child min-w-0 overflow-hidden bg-[#F0EBF4] hover:bg-[#E7DFEC] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-[#E0D2E5] flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer"
+          className={`reveal-child min-w-0 overflow-hidden rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border flex flex-col justify-between text-left transition-all active:scale-95 group cursor-pointer ${
+            isActivelySleeping
+              ? 'bg-[#F6ECF7] hover:bg-[#EFE0F2] border-[#DEC7DF]'
+              : 'bg-[#F0EBF4] hover:bg-[#E7DFEC] border-[#E0D2E5]'
+          }`}
         >
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[#513657]">
               <Moon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#73507B]" />
               <span>Sleep</span>
+              {isActivelySleeping && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9E4875] animate-pulse ml-0.5" title="Live nap tracking" />
+              )}
             </div>
             <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white/90 group-hover:bg-white text-[#513657] flex items-center justify-center shadow-2xs">
               <Plus className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
@@ -238,17 +257,19 @@ export function BabyQuickLogSummary() {
 
           <div className="my-1.5 sm:my-2">
             <div className="font-serif text-xl sm:text-2xl font-black text-[#2A162B] tracking-tight">
-              {formatDuration(sleepMinsToday)}
+              {formatDuration(displaySleepMinsToday)}
             </div>
             <div className="text-[9px] sm:text-[10px] font-medium text-[#74557A] truncate">
-              {lastSleep?.details.duration_mins
+              {isActivelySleeping
+                ? `Napping now (${formatDuration(rawActiveSleepMins)})`
+                : lastSleep?.details.duration_mins
                 ? `${formatDuration(lastSleep.details.duration_mins)} last nap`
                 : 'Tap to log'}
             </div>
           </div>
 
           <div className="text-[9px] sm:text-[10px] text-[#69486F] border-t border-[#E0D2E5]/90 pt-1 font-medium truncate">
-            {formatTimeAgo(lastSleep?.timestamp, nowMs)}
+            {isActivelySleeping ? 'Auto-syncs on wake' : formatTimeAgo(lastSleep?.timestamp, nowMs)}
           </div>
         </div>
       </div>
