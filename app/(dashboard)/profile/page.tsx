@@ -10,15 +10,33 @@ import {
   LogOut,
   Sparkles,
   Download,
+  Calendar,
+  Scale,
+  Ruler,
+  X,
 } from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { calculatePostpartumAge } from '@/lib/utils';
+import { BABY_52_WEEKS } from '@/lib/data/babyMilestones52';
+import {
+  type UnitSystem,
+  weightToLbs,
+  lengthToIn,
+  weightUnitLabel,
+  lengthUnitLabel,
+  kgToLbs,
+  lbsToKg,
+  cmToIn,
+  inToCm,
+  round1,
+} from '@/lib/units';
 import { LotusIcon } from '@/components/shared/LotusIcon';
 import { ScrollReveal } from '@/components/shared/ScrollReveal';
+import { ModalPortal } from '@/components/shared/ModalPortal';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { profile, updateProfile, userEmail, isAuthenticated, signOut } = useMaterna();
+  const { profile, updateProfile, addGrowthMeasurement, userEmail, isAuthenticated, signOut } = useMaterna();
   const postData = calculatePostpartumAge(profile.baby_birth_date);
 
   const [fullNameDraft, setFullNameDraft] = useState<string | null>(null);
@@ -26,9 +44,21 @@ export default function ProfilePage() {
   const [birthDateDraft, setBirthDateDraft] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
 
+  // Birth-date change confirmation + updated growth measurement modal
+  const [birthDateModalStep, setBirthDateModalStep] = useState<'confirm' | 'measurements' | null>(null);
+  const [measureUnit, setMeasureUnit] = useState<UnitSystem>('metric');
+  const [newWeightInput, setNewWeightInput] = useState('');
+  const [newLengthInput, setNewLengthInput] = useState('');
+  const [measureError, setMeasureError] = useState<string | null>(null);
+  const [isUpdatingBirthDate, setIsUpdatingBirthDate] = useState(false);
+
+  const savedBirthDate = profile.baby_birth_date ? profile.baby_birth_date.split('T')[0] : '';
   const fullName = fullNameDraft ?? (profile.full_name || 'Mama');
   const babyName = babyNameDraft ?? (profile.baby_name || 'Baby');
-  const babyBirthDate = birthDateDraft ?? (profile.baby_birth_date ? profile.baby_birth_date.split('T')[0] : '');
+  const babyBirthDate = birthDateDraft ?? savedBirthDate;
+  const pendingAgeData = calculatePostpartumAge(babyBirthDate || profile.baby_birth_date);
+  const pendingWeek = Math.min(Math.max(pendingAgeData.weeks || 1, 1), 52);
+  const pendingWeekRef = BABY_52_WEEKS.find((w) => w.week === pendingWeek) || BABY_52_WEEKS[0];
 
   // First letter of the mother's name, used for the avatar badge
   const motherInitial = (profile.full_name?.trim()?.[0] ?? 'M').toUpperCase();
@@ -43,13 +73,105 @@ export default function ProfilePage() {
     router.push('/onboarding');
   };
 
+  const handleMeasureUnitChange = (next: UnitSystem) => {
+    if (next === measureUnit) return;
+    const convert = (val: string, fn: (n: number) => number) => {
+      const n = parseFloat(val);
+      return Number.isFinite(n) && n > 0 ? String(round1(fn(n))) : val;
+    };
+    if (next === 'metric') {
+      setNewWeightInput((prev) => convert(prev, lbsToKg));
+      setNewLengthInput((prev) => convert(prev, inToCm));
+    } else {
+      setNewWeightInput((prev) => convert(prev, kgToLbs));
+      setNewLengthInput((prev) => convert(prev, cmToIn));
+    }
+    setMeasureUnit(next);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // If baby's birth date changed, ask for confirmation and new weight/length first
+    if (babyBirthDate && babyBirthDate !== savedBirthDate) {
+      setMeasureError(null);
+      setBirthDateModalStep('confirm');
+      return;
+    }
+
     await updateProfile({
       full_name: fullName,
       baby_name: babyName,
       baby_birth_date: babyBirthDate,
     });
+    setFullNameDraft(null);
+    setBabyNameDraft(null);
+    setBirthDateDraft(null);
+    setIsSaved(true);
+    setTimeout(() => setIsSaved(false), 2500);
+  };
+
+  const handleProceedToMeasurements = () => {
+    setMeasureError(null);
+    setNewWeightInput(
+      measureUnit === 'metric' ? String(pendingWeekRef.weightKg) : String(pendingWeekRef.weightLbs)
+    );
+    setNewLengthInput(
+      measureUnit === 'metric' ? String(pendingWeekRef.lengthCm) : String(pendingWeekRef.lengthInches)
+    );
+    setBirthDateModalStep('measurements');
+  };
+
+  const handleConfirmBirthDateAndMeasurements = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedWeight = parseFloat(newWeightInput);
+    const parsedLength = parseFloat(newLengthInput);
+
+    if (!Number.isFinite(parsedWeight) || parsedWeight <= 0 || !Number.isFinite(parsedLength) || parsedLength <= 0) {
+      setMeasureError(
+        `Please enter valid weight (${weightUnitLabel(measureUnit)}) and length (${lengthUnitLabel(measureUnit)}) values.`
+      );
+      return;
+    }
+
+    const weightLbs = weightToLbs(parsedWeight, measureUnit);
+    const lengthIn = lengthToIn(parsedLength, measureUnit);
+
+    if (weightLbs < 2 || weightLbs > 55) {
+      setMeasureError(
+        measureUnit === 'metric'
+          ? 'Please enter a baby weight between 1.0 kg and 25.0 kg.'
+          : 'Please enter a baby weight between 2.0 lbs and 55.0 lbs.'
+      );
+      return;
+    }
+
+    if (lengthIn < 12 || lengthIn > 45) {
+      setMeasureError(
+        measureUnit === 'metric'
+          ? 'Please enter a baby length between 30 cm and 115 cm.'
+          : 'Please enter a baby length between 12 in and 45 in.'
+      );
+      return;
+    }
+
+    setIsUpdatingBirthDate(true);
+    setMeasureError(null);
+
+    await updateProfile({
+      full_name: fullName,
+      baby_name: babyName,
+      baby_birth_date: babyBirthDate,
+      baby_weight_lbs: weightLbs,
+      baby_length_in: lengthIn,
+    });
+    await addGrowthMeasurement({
+      weight_lbs: weightLbs,
+      length_in: lengthIn,
+    });
+
+    setIsUpdatingBirthDate(false);
+    setBirthDateModalStep(null);
     setFullNameDraft(null);
     setBabyNameDraft(null);
     setBirthDateDraft(null);
@@ -256,6 +378,187 @@ export default function ProfilePage() {
           </section>
         </div>
       </div>
+
+      {/* Birth Date Change Confirmation & New Measurements Modal */}
+      {birthDateModalStep && (
+        <ModalPortal>
+          <div
+            onClick={() => !isUpdatingBirthDate && setBirthDateModalStep(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              className="bg-white rounded-3xl sm:rounded-[32px] max-w-md w-full p-5 sm:p-6 border border-[#ECE0EC] shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            >
+              {birthDateModalStep === 'confirm' ? (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-full bg-[#F5EAF4] text-[#9E4875] flex items-center justify-center shrink-0">
+                        <Calendar className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#9E4875]">
+                          CONFIRM BIRTH DATE CHANGE
+                        </div>
+                        <h3 className="font-serif font-bold text-lg text-[#2A162B] leading-tight">
+                          Update {babyName}&apos;s Birth Date?
+                        </h3>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setBirthDateModalStep(null)}
+                      aria-label="Cancel birth date change"
+                      className="w-8 h-8 rounded-full bg-[#FAF4F9] hover:bg-[#F3E7F2] text-[#6B466D] flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#FAF4F9] border border-[#EFE2EE] p-3.5 text-xs text-[#5D4260] space-y-1.5 leading-relaxed">
+                    <p>
+                      Changing the birth date from{' '}
+                      <strong className="text-[#2A162B]">{savedBirthDate || 'Not set'}</strong> to{' '}
+                      <strong className="text-[#9E4875]">{babyBirthDate}</strong>{' '}
+                      (<strong>Week {pendingWeek}</strong>) will recalculate wake windows, developmental milestones, growth percentiles, and recovery checkpoints.
+                    </p>
+                    <p className="text-[#7A617D]">
+                      Next, we&apos;ll ask for {babyName}&apos;s current weight and length for Week {pendingWeek} so percentiles stay accurate.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setBirthDateModalStep(null)}
+                      className="flex-1 py-2.5 rounded-full bg-[#F5EAF3] hover:bg-[#EBDCE9] text-[#5C3E60] font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleProceedToMeasurements}
+                      className="flex-1 py-2.5 rounded-full bg-[#9E4875] hover:bg-[#863B62] text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
+                    >
+                      Yes, Continue
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <form onSubmit={handleConfirmBirthDateAndMeasurements} className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#9E4875]">
+                        WEEK {pendingWeek} MEASUREMENTS
+                      </div>
+                      <h3 className="font-serif font-bold text-lg text-[#2A162B] leading-tight">
+                        Enter {babyName}&apos;s Weight &amp; Length
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => !isUpdatingBirthDate && setBirthDateModalStep(null)}
+                      aria-label="Close measurements dialog"
+                      className="w-8 h-8 rounded-full bg-[#FAF4F9] hover:bg-[#F3E7F2] text-[#6B466D] flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 bg-[#FAF4F9] px-3 py-2 rounded-2xl border border-[#EFE2EE]">
+                    <span className="text-[11px] font-medium text-[#7A617D]">
+                      Week {pendingWeek} WHO median:{' '}
+                      <strong className="text-[#2A162B]">
+                        {measureUnit === 'metric'
+                          ? `${pendingWeekRef.weightKg} kg · ${pendingWeekRef.lengthCm} cm`
+                          : `${pendingWeekRef.weightLbs} lbs · ${pendingWeekRef.lengthInches} in`}
+                      </strong>
+                    </span>
+                    <div className="flex items-center bg-white p-0.5 rounded-full border border-[#EBE0EC] text-[10px] font-semibold shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleMeasureUnitChange('metric')}
+                        className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+                          measureUnit === 'metric' ? 'bg-[#9E4875] text-white' : 'text-[#876888]'
+                        }`}
+                      >
+                        cm / kg
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMeasureUnitChange('imperial')}
+                        className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+                          measureUnit === 'imperial' ? 'bg-[#9E4875] text-white' : 'text-[#876888]'
+                        }`}
+                      >
+                        in / lbs
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-[#5D415F] flex items-center gap-1 mb-1">
+                        <Scale className="w-3.5 h-3.5 text-[#9E4875]" />
+                        <span>Weight ({weightUnitLabel(measureUnit)})</span>
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={newWeightInput}
+                        onChange={(e) => setNewWeightInput(e.target.value)}
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#FAF5FA] border border-[#ECE0EB] text-xs text-[#2A162B] font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#9E4875]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-[#5D415F] flex items-center gap-1 mb-1">
+                        <Ruler className="w-3.5 h-3.5 text-[#9E4875]" />
+                        <span>Length ({lengthUnitLabel(measureUnit)})</span>
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={newLengthInput}
+                        onChange={(e) => setNewLengthInput(e.target.value)}
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#FAF5FA] border border-[#ECE0EB] text-xs text-[#2A162B] font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#9E4875]"
+                      />
+                    </div>
+                  </div>
+
+                  {measureError && (
+                    <p className="text-[11px] font-semibold text-[#9E2B4B] bg-[#FFF2F5] border border-[#FAD4DE] px-3 py-2 rounded-xl">
+                      {measureError}
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isUpdatingBirthDate}
+                      onClick={() => setBirthDateModalStep('confirm')}
+                      className="flex-1 py-2.5 rounded-full bg-[#F5EAF3] hover:bg-[#EBDCE9] text-[#5C3E60] font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isUpdatingBirthDate}
+                      className="flex-1 py-2.5 rounded-full bg-[#9E4875] hover:bg-[#863B62] text-white font-bold text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {isUpdatingBirthDate ? 'Saving...' : 'Save & Update'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }

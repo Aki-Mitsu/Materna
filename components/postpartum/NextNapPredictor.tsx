@@ -84,7 +84,7 @@ export function NextNapPredictor() {
 
   const handleStartSleep = async () => {
     await startBabySleep();
-    setToastMessage('Sleep timer started! Tracking exact duration until baby wakes up.');
+    setToastMessage('Sleep timer started — synced live with Sleep Quick-Log.');
     setTimeout(() => setToastMessage(null), 3500);
   };
 
@@ -93,7 +93,7 @@ export function NextNapPredictor() {
     setIsLoggingWake(true);
     const recordedDuration = await recordBabyWakeUp(durationOverride);
     setIsLoggingWake(false);
-    setToastMessage(`Baby woke up! Nap logged (+${formatDuration(recordedDuration)}) · Wake timer reset`);
+    setToastMessage(`Nap logged (+${formatDuration(recordedDuration)}) to Sleep Quick-Log · Wake timer reset`);
     setTimeout(() => setToastMessage(null), 3500);
   };
 

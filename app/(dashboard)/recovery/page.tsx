@@ -19,7 +19,11 @@ import { calculatePostpartumAge } from '@/lib/utils';
 import { LotusIcon } from '@/components/shared/LotusIcon';
 import { ScrollReveal } from '@/components/shared/ScrollReveal';
 import { ModalPortal } from '@/components/shared/ModalPortal';
-import { getMaternalRecoveryPhase, MATERNAL_RECOVERY_PHASES } from '@/lib/data/maternalRecovery52';
+import {
+  getMaternalRecoveryPhase,
+  getDailyPostpartumNutrition,
+  MATERNAL_RECOVERY_PHASES,
+} from '@/lib/data/maternalRecovery52';
 
 export default function RecoveryPage() {
   const {
@@ -34,7 +38,12 @@ export default function RecoveryPage() {
   const postData = calculatePostpartumAge(profile.baby_birth_date);
   const [activeTab, setActiveTab] = useState<'physical' | 'nutrition'>('physical');
   const [showRecoveryHistory, setShowRecoveryHistory] = useState(false);
+  const [dayOfWeek, setDayOfWeek] = useState<number>(0);
   const activeStageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setDayOfWeek(new Date().getDay());
+  }, []);
 
   const waterGlasses = recoveryLog.water_glasses ?? 0;
   const completedExercises = recoveryLog.completed_exercises ?? [];
@@ -43,7 +52,8 @@ export default function RecoveryPage() {
   const currentPhase = getMaternalRecoveryPhase(postData.weeks);
   const recoveryMilestones = currentPhase.checkpoints;
   const exercises = currentPhase.exercises;
-  const nutritionCategories = currentPhase.nutrition;
+  const dailyNutrition = getDailyPostpartumNutrition(dayOfWeek, currentPhase.stageNumber);
+  const nutritionCategories = dailyNutrition.categories;
 
   // Auto-scroll to active stage on mobile when loaded
   useEffect(() => {
@@ -393,8 +403,22 @@ export default function RecoveryPage() {
             </section>
           </div>
 
-          {/* Right: Curated Foods (Dynamic per recovery stage) */}
+          {/* Right: Daily Rotating Simple Foods (ACOG, WHO, CDC, FDA & NIH guided) */}
           <div className="space-y-4 sm:space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div>
+                <span className="text-[11px] sm:text-xs font-bold text-[#6E5070] block">
+                  {dailyNutrition.dayName}&apos;s Simple Menu · Refreshes Daily
+                </span>
+                <span className="text-[10px] font-semibold text-[#8C728C]">
+                  {dailyNutrition.stageLabel}
+                </span>
+              </div>
+              <span className="text-[9px] sm:text-[10px] font-semibold text-[#9E4875] bg-[#FAF4F9] border border-[#EFE2EE] px-2.5 py-0.5 rounded-full">
+                ACOG · WHO · CDC · NIH
+              </span>
+            </div>
+
             {nutritionCategories.map((group, idx) => (
               <section
                 key={idx}
@@ -408,7 +432,7 @@ export default function RecoveryPage() {
                   {group.foods.map((food, fIdx) => (
                     <div key={fIdx} className="bg-[#FAF4F9] p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border border-[#EFE3EE] space-y-0.5">
                       <div className="text-[11px] sm:text-xs font-bold text-[#2A162B] flex items-center gap-1.5">
-                        <Sparkles className="w-3 h-3 text-[#B87A4C]" />
+                        <Sparkles className="w-3 h-3 text-[#B87A4C] shrink-0" />
                         <span>{food.name}</span>
                       </div>
                       <p className="text-[10px] sm:text-[11px] text-[#7C637E] leading-relaxed pl-4 sm:pl-4.5">

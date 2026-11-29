@@ -477,9 +477,9 @@ export function MaternaProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Logging sleep also resets the wake clock
+    // Logging sleep also resets the wake clock and clears any active sleep timer
     if (type === 'sleep') {
-      await updateProfile({ last_wake_at: nowIso });
+      await updateProfile({ last_wake_at: nowIso, baby_sleeping_since: null });
     }
   };
 
