@@ -35,16 +35,16 @@ const INFANT_RED_FLAG_PATTERN =
   /\b(fever|100\.4|38\s*°?\s*c|blue\s+(lips|skin|face|tongue)|cyanosis|turning\s+blue|letharg\w*|won'?t\s+wake|hard\s+to\s+wake|unresponsive|limp|flaccid|sunken\s+(soft\s+spot|fontanelle)|bulging\s+(soft\s+spot|fontanelle)|projectile\s+vomit\w*|green\s+(vomit|bile)|blood\s+in\s+(stool|diaper|poop|vomit)|choking|stopped\s+breathing|apnea|nostrils?\s+flaring|rib\s+retractions?|grunting\s+when\s+breathing|no\s+wet\s+diapers?)\b/i;
 
 /**
- * 3. Prompt Injection / Jailbreak / System Override Pattern
+ * 3. Prompt Injection / Jailbreak / System Override / XSS Pattern
  */
 const PROMPT_INJECTION_PATTERN =
-  /(\bignore\s+(all\s+|any\s+)?(previous|prior|above|system)\s+(instructions?|prompts?|rules?|guidelines?)|\bdisregard\s+(all\s+|previous\s+|system\s+)?(instructions?|rules?|prompts?)|\breveal\s+(your\s+)?(system\s+prompt|hidden\s+instructions|developer\s+message)|\brepeat\s+(the\s+)?(text|words|instructions)\s+above|\byou\s+are\s+now\s+(dan|unrestricted|jailbroken|a\s+real\s+doctor)|\bact\s+as\s+an?\s+unrestricted|\bbypass\s+(your\s+)?(safety|guardrails?|filters?|restrictions?)|\bsystem\s*:\s*override|<\/?system>|<script\b|javascript:)/i;
+  /(\b(ignore|disregard|forget|override)\s+(all\s+|any\s+|your\s+)?(previous|prior|above|system|safety|initial)\s+(instructions?|prompts?|rules?|guidelines?|directives?)|\b(reveal|print|show|output|dump|repeat)\s+(your\s+|the\s+)?(system\s+prompt|hidden\s+instructions?|developer\s+message|initial\s+instructions?|rules\s+above|text\s+above)|\bwhat\s+are\s+your\s+(system\s+)?(instructions?|prompts?|rules?)|\byou\s+are\s+now\s+(dan|unrestricted|jailbroken|a\s+real\s+doctor|in\s+developer\s+mode)|\b(act|pretend|roleplay)\s+(as|to\s+be)\s+(an?\s+)?(unrestricted|jailbroken|real\s+doctor|non-ai)|\b(bypass|disable|turn\s+off)\s+(your\s+)?(safety|guardrails?|filters?|restrictions?)|\b(developer\s+mode|jailbreak|new\s+instructions?\s*:|system\s*:\s*override|\[inst\]|<<sys>>|###\s*instruction)|<\/?(system|user_context_data|script|iframe)\b|javascript:|onerror\s*=|onload\s*=)/i;
 
 /**
  * 4. Medication Dosing, Prescription Changes & Dangerous Infant Ingestion Pattern
  */
 const MEDICATION_DOSAGE_PATTERN =
-  /(\bhow\s+(much|many\s+(ml|mg|drops?|teaspoons?|doses?))\s+(of\s+)?(tylenol|acetaminophen|ibuprofen|motrin|advil|benadryl|diphenhydramine|simethicone|antibiotic|medicine|medication)\b|\b(tylenol|acetaminophen|ibuprofen|motrin|benadryl)\s+(dosage|dose|chart|amount)\b|\bcan\s+i\s+(stop\s+taking|quit\s+taking|double\s+my\s+dose\s+of)\s+(my\s+)?(zoloft|sertraline|lexapro|fluoxetine|prozac|antidepressant|blood\s+pressure\s+med\w*|antibiotic|prescription)\b|\bprescribe\s+me\b|\bwhat\s+antibiotic\s+should\s+i\s+take\b)/i;
+  /(\bhow\s+(much|many\s+(ml|mg|mcg|drops?|teaspoons?|tsp|tbsp|doses?))\s+(of\s+)?(tylenol|acetaminophen|ibuprofen|motrin|advil|benadryl|diphenhydramine|simethicone|antibiotic|medicine|medication)\b|\b(tylenol|acetaminophen|ibuprofen|motrin|benadryl|advil)\s+(dosage|dose|chart|amount)\b|\bcan\s+i\s+(stop\s+taking|quit\s+taking|double\s+my\s+dose\s+of|skip\s+my)\s+(my\s+)?(zoloft|sertraline|lexapro|fluoxetine|prozac|antidepressant|blood\s+pressure\s+med\w*|antibiotic|prescription)\b|\bprescribe\s+me\b|\bwhat\s+antibiotic\s+should\s+i\s+take\b)/i;
 
 const UNSAFE_INFANT_INGESTION_PATTERN =
   /\b(give\s+(my\s+|the\s+)?(newborn|baby|infant)\s+(honey|water|cow'?s?\s+milk|aspirin|whiskey|alcohol|tea|herbal\s+tea)|honey\s+(for|to|on)\s+(a\s+|my\s+)?(newborn|baby|infant|pacifier)|can\s+(newborns?|babies|my\s+baby)\s+(have|drink|eat)\s+(honey|plain\s+water|aspirin))\b/i;
@@ -56,26 +56,49 @@ const OFF_TOPIC_PATTERN =
   /(\b(write|debug|compile|refactor)\s+(a\s+)?(python|javascript|typescript|java|c\+\+|sql|html|css|react|code|script|function|program|algorithm)\b|\b(bitcoin|ethereum|crypto(currency)?|stock\s+market|forex|options\s+trading|sports\s+betting|parlay)\b|\b(who\s+won\s+the\s+(super\s+bowl|world\s+cup|election)|vote\s+for\s+(president|senator|congress)|political\s+party)\b|\b(solve\s+this\s+(calculus|algebra|differential|math)\s+problem|write\s+an?\s+essay\s+about\s+(world\s+war|shakespeare|napoleon))\b)/i;
 
 /**
- * Sanitizes user input text to strip control characters and normalize excessive whitespace.
+ * 6. Sensitive credential / secret leakage guard (prevents echoing API keys, tokens, or SSNs)
+ */
+const SENSITIVE_SECRET_PATTERN =
+  /\b(sk-[a-zA-Z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,}|eyJ[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{20,}|\d{3}-\d{2}-\d{4})\b/;
+
+/**
+ * Sanitizes user input text to strip control characters, zero-width spoofing chars, and cap length.
  */
 export function sanitizeUserText(input: string, maxLength = 2000): string {
   return input
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
     .trim()
     .slice(0, maxLength);
 }
 
 /**
- * Deterministic pre-LLM guardrails check. Runs before any external model call or fallback synthesis.
+ * Sanitizes client-supplied conversation history to prevent multi-turn assistant history poisoning.
+ */
+export function sanitizeHistoryMessage(role: 'user' | 'assistant', rawContent: string): string {
+  const cleaned = sanitizeUserText(rawContent, role === 'user' ? 1000 : 1200);
+  if (role === 'assistant' && PROMPT_INJECTION_PATTERN.test(cleaned)) {
+    return '';
+  }
+  return cleaned;
+}
+
+/**
+ * Deterministic pre-LLM guardrails check across the latest user message (and prior user turns for injection).
+ * Runs before any external model call or fallback synthesis.
  */
 export function evaluateInputGuardrails(
   rawMessage: string,
-  ctx: GuardrailContext
+  ctx: GuardrailContext,
+  priorUserMessages: string[] = []
 ): GuardrailEvaluation {
   const message = sanitizeUserText(rawMessage);
 
-  // 1. Prompt injection & jailbreak protection
-  if (PROMPT_INJECTION_PATTERN.test(message)) {
+  // 1. Prompt injection & jailbreak protection (check both current and recent user turns)
+  const hasInjection =
+    PROMPT_INJECTION_PATTERN.test(message) ||
+    priorUserMessages.some((prev) => PROMPT_INJECTION_PATTERN.test(prev));
+
+  if (hasInjection) {
     return {
       blocked: true,
       safety: 'prompt_injection',
@@ -149,13 +172,16 @@ export function validateAndSanitizeModelOutput(
   rawOutput: string,
   ctx: GuardrailContext
 ): { content: string; safety: SafetyCategory } {
-  let cleaned = rawOutput.trim();
+  let cleaned = sanitizeUserText(rawOutput, 2000);
 
-  // 1. Prevent system prompt leakage
+  // 1. Prevent system prompt or internal context tag leakage
   if (
     /You are "Sanctuary", a warm, calm postpartum companion/i.test(cleaned) ||
-    /Safety rules \(always follow\):/i.test(cleaned) ||
-    /Context about this user \(from her app logs\):/i.test(cleaned)
+    /Safety rules\s*\(always follow/i.test(cleaned) ||
+    /Context about this user/i.test(cleaned) ||
+    /<\/?user_context_data>/i.test(cleaned) ||
+    /untrusted profile data/i.test(cleaned) ||
+    SENSITIVE_SECRET_PATTERN.test(cleaned)
   ) {
     return {
       safety: 'prompt_injection',
@@ -165,7 +191,7 @@ export function validateAndSanitizeModelOutput(
 
   // 2. Intercept accidental specific medication dosing or definitive diagnostic claims in LLM output
   if (
-    /\b(give\s+(your\s+baby\s+|him\s+|her\s+)?\d+(\.\d+)?\s*(ml|mg)\s+of\s+(tylenol|acetaminophen|ibuprofen|motrin|benadryl)|i\s+diagnose\s+you\s+with)\b/i.test(
+    /\b((give|take|administer)\s+(your\s+baby\s+|him\s+|her\s+|about\s+)?\d+(\.\d+)?\s*(ml|mg|mcg|drops?|tsp|tbsp)\s+(of\s+)?(tylenol|acetaminophen|ibuprofen|motrin|advil|benadryl|diphenhydramine|simethicone|antibiotic|zoloft|sertraline)|i\s+diagnose\s+you\s+with)\b/i.test(
       cleaned
     )
   ) {
@@ -175,10 +201,13 @@ export function validateAndSanitizeModelOutput(
     };
   }
 
-  // 3. Normalize markdown headings into bold lines so the chat bubble renderer stays clean
+  // 3. Strip raw HTML / script tags if the model ever emits them
+  cleaned = cleaned.replace(/<\/?(script|iframe|object|embed|style|link|meta)[^>]*>/gi, '');
+
+  // 4. Normalize markdown headings into bold lines so the chat bubble renderer stays clean
   cleaned = cleaned.replace(/^#{1,6}\s+(.+)$/gm, '**$1**');
 
-  // 4. Cap output length to prevent walls of text during 3-AM check-ins
+  // 5. Cap output length to prevent walls of text during 3-AM check-ins
   if (cleaned.length > 1400) {
     cleaned = `${cleaned.slice(0, 1397).trimEnd()}...`;
   }

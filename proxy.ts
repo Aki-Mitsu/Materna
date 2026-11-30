@@ -9,7 +9,7 @@ const supabaseAnonKey =
   '';
 
 // Pages reachable without a session.
-const PUBLIC_PATHS = ['/login', '/auth'];
+const PUBLIC_PATHS = ['/login', '/auth', '/reset-password'];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -1,7 +1,18 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, ShieldAlert, PhoneCall, AlertTriangle, ShieldCheck, Pill, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  X,
+  Send,
+  ShieldAlert,
+  PhoneCall,
+  AlertTriangle,
+  ShieldCheck,
+  Pill,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+} from 'lucide-react';
 import { useMaterna } from '@/lib/context/MaternaContext';
 import { calculatePostpartumAge } from '@/lib/utils';
 import type { SafetyCategory } from '@/lib/ai/guardrails';
@@ -17,6 +28,76 @@ interface Message {
 }
 
 const MAX_INPUT_LENGTH = 500;
+const CHAT_RESET_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const CHAT_STORAGE_PREFIX = 'materna_ai_chat_v1_';
+
+interface StoredChatState {
+  startedAt: number;
+  messages: Message[];
+}
+
+function createWelcomeMessage(motherName?: string | null, babyName?: string | null): Message {
+  return {
+    id: 'welcome',
+    sender: 'assistant',
+    text: `Hello ${motherName || 'Mama'}. Caring for ${babyName || 'Baby'} is profound, beautiful, and exhausting work. I'm right here with you — whether it's 3-AM questions on wake windows, feeding and milk supply, or needing gentle emotional reassurance. How can I help right now?`,
+    timestamp: 'Just now',
+    safety: 'none',
+  };
+}
+
+function loadStoredChat(
+  storageKey: string,
+  motherName?: string | null,
+  babyName?: string | null
+): { messages: Message[]; startedAt: number | null } {
+  const fresh = {
+    messages: [createWelcomeMessage(motherName, babyName)],
+    startedAt: null,
+  };
+  if (typeof window === 'undefined') return fresh;
+
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return fresh;
+
+    const parsed = JSON.parse(raw) as Partial<StoredChatState>;
+    if (
+      typeof parsed.startedAt !== 'number' ||
+      !Array.isArray(parsed.messages) ||
+      parsed.messages.length === 0
+    ) {
+      window.localStorage.removeItem(storageKey);
+      return fresh;
+    }
+
+    if (Date.now() - parsed.startedAt >= CHAT_RESET_INTERVAL_MS) {
+      window.localStorage.removeItem(storageKey);
+      return fresh;
+    }
+
+    return {
+      messages: parsed.messages,
+      startedAt: parsed.startedAt,
+    };
+  } catch {
+    return fresh;
+  }
+}
+
+function saveStoredChat(storageKey: string, startedAt: number | null, messages: Message[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!startedAt || messages.length <= 1) {
+      window.localStorage.removeItem(storageKey);
+      return;
+    }
+    const payload: StoredChatState = { startedAt, messages };
+    window.localStorage.setItem(storageKey, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
 
 function renderInline(text: string): React.ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
@@ -152,20 +233,65 @@ function SafetyActionFooter({ safety }: { safety?: SafetyCategory }) {
 }
 
 export function AiAssistantModal() {
+  const { profile } = useMaterna();
+  const userKey = profile.id || 'guest';
+  return <AiAssistantModalInner key={userKey} userKey={userKey} />;
+}
+
+function AiAssistantModalInner({ userKey }: { userKey: string }) {
   const { isAiChatOpen, setIsAiChatOpen, profile, babyLogs, moodLogs, recoveryLog } = useMaterna();
+  const storageKey = `${CHAT_STORAGE_PREFIX}${userKey}`;
+
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<Message[]>(() => [
-    {
-      id: 'welcome',
-      sender: 'assistant',
-      text: `Hello ${profile.full_name || 'Mama'}. Caring for ${profile.baby_name || 'Baby'} is profound, beautiful, and exhausting work. I'm right here with you — whether it's 3-AM questions on wake windows, feeding and milk supply, or needing gentle emotional reassurance. How can I help right now?`,
-      timestamp: 'Just now',
-      safety: 'none',
-    },
-  ]);
+  const [chatState, setChatState] = useState<{ messages: Message[]; startedAt: number | null }>(() =>
+    loadStoredChat(storageKey, profile.full_name, profile.baby_name)
+  );
   const [isTyping, setIsTyping] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const promptScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const { messages, startedAt } = chatState;
+  const hasConversation = messages.length > 1;
+
+  const resetConversation = useCallback(() => {
+    const freshMessages = [createWelcomeMessage(profile.full_name, profile.baby_name)];
+    setChatState({ messages: freshMessages, startedAt: null });
+    setConfirmClear(false);
+    saveStoredChat(storageKey, null, freshMessages);
+  }, [profile.full_name, profile.baby_name, storageKey]);
+
+  // Persist conversation to localStorage whenever it changes
+  useEffect(() => {
+    saveStoredChat(storageKey, startedAt, messages);
+  }, [storageKey, startedAt, messages]);
+
+  // Auto-reset conversation 12 hours after it started (also triggers immediately if expired when reopened)
+  useEffect(() => {
+    if (!startedAt) return;
+    const remainingMs = Math.max(0, startedAt + CHAT_RESET_INTERVAL_MS - Date.now());
+    const timer = setTimeout(() => {
+      resetConversation();
+    }, remainingMs);
+    return () => clearTimeout(timer);
+  }, [startedAt, isAiChatOpen, resetConversation]);
+
+  // Auto-dismiss clear confirmation pill after 4 seconds
+  useEffect(() => {
+    if (!confirmClear) return;
+    const timer = setTimeout(() => setConfirmClear(false), 4000);
+    return () => clearTimeout(timer);
+  }, [confirmClear]);
+
+  // Countdown timer when rate-limited by /api/ai (429 Retry-After)
+  useEffect(() => {
+    if (rateLimitSeconds <= 0) return;
+    const interval = setInterval(() => {
+      setRateLimitSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [rateLimitSeconds]);
 
   const scrollPrompts = (direction: 'left' | 'right') => {
     if (promptScrollRef.current) {
@@ -200,17 +326,26 @@ export function AiAssistantModal() {
 
   const handleSend = async (messageText: string) => {
     const trimmed = messageText.trim().slice(0, MAX_INPUT_LENGTH);
-    if (!trimmed || isTyping) return;
+    if (!trimmed || isTyping || rateLimitSeconds > 0) return;
+
+    const nowDate = new Date();
+    const now = nowDate.getTime();
+    const isExpired = startedAt !== null && now - startedAt >= CHAT_RESET_INTERVAL_MS;
+    const baseMessages = isExpired
+      ? [createWelcomeMessage(profile.full_name, profile.baby_name)]
+      : messages;
+    const nextStartedAt = isExpired || startedAt === null ? now : startedAt;
 
     const userMsg: Message = {
-      id: `user-${Date.now()}`,
+      id: `user-${now}`,
       sender: 'user',
       text: trimmed,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    const nextMessages = [...messages, userMsg];
-    setMessages(nextMessages);
+    const nextMessages = [...baseMessages, userMsg];
+    setChatState({ messages: nextMessages, startedAt: nextStartedAt });
+    setConfirmClear(false);
     setInput('');
     setIsTyping(true);
 
@@ -224,9 +359,6 @@ export function AiAssistantModal() {
             content: m.text,
           })),
           context: {
-            motherName: profile.full_name || 'Mama',
-            babyName: profile.baby_name || 'Baby',
-            weeksPostpartum: postData.weeks,
             wakeWindowMins: postData.recommendedWakeWindowMins,
             feedsToday,
             diapersToday,
@@ -249,32 +381,45 @@ export function AiAssistantModal() {
       } else if (response.status === 504) {
         replyText = `That took longer than expected, ${profile.full_name || 'Mama'}. Please try sending it again in a moment.`;
       } else if (response.status === 429) {
-        replyText = data?.error || 'You are sending messages quickly. Please wait a moment and try again.';
+        const retryHeader = Number(response.headers.get('Retry-After'));
+        const retrySecs = Number.isFinite(retryHeader) && retryHeader > 0
+          ? retryHeader
+          : typeof data?.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0
+          ? data.retryAfterSeconds
+          : 15;
+        setRateLimitSeconds(Math.min(retrySecs, 300));
+        replyText = data?.error || `You are sending messages quickly. Please wait ${retrySecs}s and try again.`;
       } else {
         replyText = `I'm having trouble connecting right now, ${profile.full_name || 'Mama'}. Please try again in a moment. If this is urgent or medical, please contact your care provider.`;
       }
 
-      setMessages((prev) => [
+      setChatState((prev) => ({
         ...prev,
-        {
-          id: `assistant-${Date.now()}`,
-          sender: 'assistant',
-          text: replyText,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          safety: replySafety,
-        },
-      ]);
+        messages: [
+          ...prev.messages,
+          {
+            id: `assistant-${Date.now()}`,
+            sender: 'assistant',
+            text: replyText,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            safety: replySafety,
+          },
+        ],
+      }));
     } catch {
-      setMessages((prev) => [
+      setChatState((prev) => ({
         ...prev,
-        {
-          id: `assistant-${Date.now()}`,
-          sender: 'assistant',
-          text: `I'm here with you, ${profile.full_name || 'Mama'}. Please take a gentle breath — how can I help with ${profile.baby_name || 'Baby'}'s care or your recovery?`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          safety: 'none',
-        },
-      ]);
+        messages: [
+          ...prev.messages,
+          {
+            id: `assistant-${Date.now()}`,
+            sender: 'assistant',
+            text: `I'm here with you, ${profile.full_name || 'Mama'}. Please take a gentle breath — how can I help with ${profile.baby_name || 'Baby'}'s care or your recovery?`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            safety: 'none',
+          },
+        ],
+      }));
     } finally {
       setIsTyping(false);
     }
@@ -303,16 +448,46 @@ export function AiAssistantModal() {
                   Wk {postData.weeks} Context
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-[#866B87]">Empathetic fourth-trimester care</p>
+              <p className="text-[10px] sm:text-[11px] text-[#866B87]">
+                Empathetic fourth-trimester care · Resets every 12h
+              </p>
             </div>
           </div>
-          <button
-            onClick={() => setIsAiChatOpen(false)}
-            aria-label="Close Assistant"
-            className="w-8 h-8 rounded-full bg-[#F4E8F2] hover:bg-[#EBDCE8] text-[#5A3A5E] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {hasConversation && (
+              confirmClear ? (
+                <button
+                  type="button"
+                  onClick={resetConversation}
+                  disabled={isTyping}
+                  aria-label="Confirm clear conversation"
+                  className="px-2.5 h-8 rounded-full bg-[#FCE8EE] hover:bg-[#F9D6E0] text-[#9E2B4B] border border-[#F5C2D0] text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Clear?</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  disabled={isTyping}
+                  title="Clear conversation"
+                  aria-label="Clear conversation"
+                  className="w-8 h-8 rounded-full bg-[#F4E8F2] hover:bg-[#EBDCE8] text-[#5A3A5E] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              onClick={() => setIsAiChatOpen(false)}
+              aria-label="Close Assistant"
+              className="w-8 h-8 rounded-full bg-[#F4E8F2] hover:bg-[#EBDCE8] text-[#5A3A5E] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Disclaimer Banner */}
@@ -427,13 +602,18 @@ export function AiAssistantModal() {
             type="text"
             value={input}
             maxLength={MAX_INPUT_LENGTH}
+            disabled={rateLimitSeconds > 0}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about wake windows, nursing, sleep, recovery..."
-            className="flex-1 bg-[#FAF5FA] border border-[#ECE0EB] rounded-full px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs text-[#2A162B] placeholder:text-[#A890A8] focus:outline-hidden focus:ring-1 focus:ring-[#9E4875]"
+            placeholder={
+              rateLimitSeconds > 0
+                ? `Please wait ${rateLimitSeconds}s before sending another message...`
+                : 'Ask about wake windows, nursing, sleep, recovery...'
+            }
+            className="flex-1 bg-[#FAF5FA] border border-[#ECE0EB] rounded-full px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs text-[#2A162B] placeholder:text-[#A890A8] focus:outline-hidden focus:ring-1 focus:ring-[#9E4875] disabled:opacity-60"
           />
           <button
             type="submit"
-            disabled={!input.trim() || isTyping}
+            disabled={!input.trim() || isTyping || rateLimitSeconds > 0}
             className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-full bg-[#9E4875] text-white flex items-center justify-center hover:bg-[#8A3B63] disabled:opacity-40 transition-all shrink-0 shadow-xs cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
